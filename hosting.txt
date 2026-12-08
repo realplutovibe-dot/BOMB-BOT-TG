@@ -1,0 +1,32 @@
+============================================================
+RENDER + GITHUB HOSTING CHECKLIST
+============================================================
+
+1. PREPARE YOUR REPOSITORY
+   - Save your main Python bot script as `bot.py` (or update `startCommand` in `render.yaml` to match your filename).
+   - Update your script to read `BOT_TOKEN`, `ADMIN_ID`, and `DB_NAME` from environment variables (`os.getenv(...)`) rather than hardcoding secrets.
+   - Ensure `.env` and `*.db` are listed in `.gitignore` before pushing to GitHub.
+
+2. PUSH TO GITHUB
+   - Initialize git: `git init`
+   - Add files: `git add .`
+   - Commit: `git commit -m "Initial deployment setup"`
+   - Push to your GitHub repository.
+
+3. DEPLOY ON RENDER
+   - Go to https://dashboard.render.com
+   - Click "New +" -> "Blueprint" and select your GitHub repository.
+   - Render will read `render.yaml` and configure a Python Background Worker.
+   - Enter values for `BOT_TOKEN` and `ADMIN_ID` when prompted.
+   - Click "Apply" to start the build and deployment.
+
+4. OPTIONAL: PERSISTENT STORAGE FOR SQLITE
+   - Render's default disk resets on every redeploy.
+   - To retain user records, logs, and settings across restarts:
+     a) Attach a Persistent Disk in Render (e.g., mount path `/var/data`).
+     b) Set `DB_NAME=/var/data/stallion_premium.db` in Render Environment Variables.
+
+5. VERIFY DEPLOYMENT
+   - Open the service "Logs" tab in Render.
+   - Confirm no token/import errors appear and send `/start` to your bot on Telegram.
+============================================================
