@@ -2662,6 +2662,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # 🏁 MAIN EXECUTION
 # ==========================================
 def main():
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
     app = Application.builder().token(BOT_TOKEN).build()
 
     # User commands
