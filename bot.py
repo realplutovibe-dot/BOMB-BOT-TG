@@ -1903,7 +1903,7 @@ def format_premium_plans_text() -> str:
         "• No 3-attack/day limit",
         "",
         f"💡 <i>Tip: Invite 1 friend via your referral link to earn {REFERRAL_REWARD_HOURS} hour of Premium free!</i>",
-        f"📩 Contact Admin (<code>{ADMIN_ID}</code>) to activate a plan.",
+        f"📩 Contact Admin via BOT Bio to activate a plan.",
     ])
     return "\n".join(lines)
 
