@@ -1172,7 +1172,7 @@ NEW_APIS = [
     {"name": "Moglix", "url": "https://apinew.moglix.com/nodeApi/v1/login/sendOTP", "method": "POST", "body": {"phone": "{no}", "buildVersion": "24.0", "p": "android"}},
     {"name": "Stratzy", "url": "https://stratzy.in/api/web/whatsapp/sendOTP", "method": "POST", "body": {"phoneNo": "{no}"}},
     {"name": "Eka Care", "url": "https://auth.eka.care/auth/init", "method": "POST", "body": {"payload": {"allowWhatsapp": True, "mobile": "+91{no}"}, "type": "mobile"}},
-    {"name": "Servetel", "url": "https://api.servetel.in/v1/auth/otp", "method": "POST", "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": "mobile_number={no}"}
+    {"name": "Servetel", "url": "https://api.servetel.in/v1/auth/otp", "method": "POST", "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": "mobile_number={no}"},
     {'name': 'api.hotstar.com', 'url': 'https://api.hotstar.com/um/v3/users/037a0fe368304ec798c3a1480936a112/register?register-by=phone_otp', 'method': 'PUT', 'headers': {'Content-Type': 'application/json'}, 'data': "REDACTED; fields=['phone_number', 'country_prefix']"}
 {'name': 'api.cloud.altbalaji.com', 'url': 'https://api.cloud.altbalaji.com/accounts/mobile/verify?domain=IN', 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'data': "REDACTED; fields=['phone_number', 'country_code', 'platform', 'exp']"}
 {'name': 'us-central1-vootdev.cloudfunctions.net', 'url': 'https://us-central1-vootdev.cloudfunctions.net/usersV3/v3/checkUser', 'method': 'POST', 'headers': {'Content-Type': 'application/json;charset=UTF-8'}, 'data': "REDACTED; fields=['type', 'mobile', 'countryCode']"}
