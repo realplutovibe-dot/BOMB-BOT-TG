@@ -3155,36 +3155,49 @@ def _parse_one_api_line(line):
     return None
 
 
+def _as_str(v):
+    return v if isinstance(v, str) else ""
+
+
 def _convert_raw_api_dict(obj: dict) -> dict:
-    """Normalize a raw API dict into the format api_db.add(...) expects."""
+    """Normalize a raw API dict into the format api_db.add(...) expects.
+    Safe against non-string url/name/method values (e.g. lambdas)."""
     if not isinstance(obj, dict):
         return {}
 
-    url = (obj.get("url") or obj.get("endpoint")
-           or obj.get("api_url") or obj.get("api") or "").strip()
+    def _first_str(*keys):
+        for k in keys:
+            v = obj.get(k)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+            if isinstance(v, dict):
+                inner = (v.get("url") or v.get("endpoint") or v.get("api"))
+                if isinstance(inner, str) and inner.strip():
+                    return inner.strip()
+        return ""
 
-    name = str(obj.get("name") or obj.get("title") or "API")
-    method = str(obj.get("method") or "GET").upper()
+    url = _first_str("url", "endpoint", "api_url", "api", "link", "target")
+    name = (_as_str(obj.get("name")) or _as_str(obj.get("title")) or "API").strip() or "API"
+    method = (_as_str(obj.get("method")) or "GET").upper()
 
     headers = obj.get("headers")
     if not isinstance(headers, dict):
         headers = None
 
-    # Body: support body / data / payload / json keys
     body = None
     for key in ("body", "data", "payload", "json"):
         if key in obj:
             val = obj[key]
-            if callable(val):                     # lambda phone: {...}
+            if callable(val):
                 try:
                     val = val("{no}")
                 except Exception:
                     val = None
             if val is not None:
-                if isinstance(val, str):          # e.g. f'{{"mobile":"{no}"}}'
+                if isinstance(val, str):
                     try:
                         val = json.loads(val)
-                    except json.JSONDecodeError:
+                    except Exception:
                         pass
                 if isinstance(val, (dict, list, str)):
                     body = val
@@ -3200,7 +3213,6 @@ def _convert_raw_api_dict(obj: dict) -> dict:
         "headers": headers,
         "body": body,
     }
-
 
 def _parse_api_file(text: str):
     """Parse APIs from a text file.
@@ -3276,7 +3288,17 @@ async def handle_api_document(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     await status_msg.edit_text("⚙️ Parsing APIs…")
 
+    try:
     api_defs, parse_errors = _parse_api_file(text)
+except Exception as e:
+    logger.exception("API parse failed")
+    await status_msg.edit_text(
+        f"❌ <b>Parse crashed</b>\n"
+        f"<code>{type(e).__name__}: {str(e)[:200]}</code>\n"
+        "Fix the offending line in apis.txt and upload again.",
+        parse_mode="HTML",
+    )
+    return
 
     added = 0
     skipped = 0
