@@ -3161,24 +3161,30 @@ def _as_str(v):
 
 def _convert_raw_api_dict(obj: dict) -> dict:
     """Normalize a raw API dict into the format api_db.add(...) expects.
-    Safe against non-string url/name/method values (e.g. lambdas)."""
+    Safe against functions/lambdas in any field."""
     if not isinstance(obj, dict):
         return {}
 
-    def _first_str(*keys):
-        for k in keys:
-            v = obj.get(k)
-            if isinstance(v, str) and v.strip():
-                return v.strip()
-            if isinstance(v, dict):
-                inner = (v.get("url") or v.get("endpoint") or v.get("api"))
-                if isinstance(inner, str) and inner.strip():
-                    return inner.strip()
+    def _resolve_str(val):
+        if isinstance(val, str):
+            return val.strip()
+        if callable(val):
+            try:
+                res = val("{no}")
+                if isinstance(res, str):
+                    return res.strip()
+            except Exception:
+                pass
         return ""
 
-    url = _first_str("url", "endpoint", "api_url", "api", "link", "target")
-    name = (_as_str(obj.get("name")) or _as_str(obj.get("title")) or "API").strip() or "API"
-    method = (_as_str(obj.get("method")) or "GET").upper()
+    url = ""
+    for key in ("url", "endpoint", "api_url", "api", "link", "target"):
+        url = _resolve_str(obj.get(key))
+        if url:
+            break
+
+    name = _resolve_str(obj.get("name")) or _resolve_str(obj.get("title")) or "API"
+    method = (_resolve_str(obj.get("method")) or "GET").upper()
 
     headers = obj.get("headers")
     if not isinstance(headers, dict):
@@ -3253,7 +3259,11 @@ def _parse_api_file(text: str):
         if obj is None:
             errors.append(f"Line {i}: cannot parse `{line[:50]}…`")
             continue
-        converted = _convert_raw_api_dict(obj)
+        try:
+    converted = _convert_raw_api_dict(obj)
+except Exception as e:
+    errors.append(f"Line {i}: convert error — {str(e)[:60]}")
+    continue
         if not converted.get("url"):
             errors.append(f"Line {i}: missing url")
             continue
@@ -3290,6 +3300,14 @@ async def handle_api_document(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     try:
     api_defs, parse_errors = _parse_api_file(text)
+except Exception as e:
+    logger.exception("API parse failed")
+    await status_msg.edit_text(
+        f"❌ <b>Parse crashed</b>\n"
+        f"<code>{type(e).__name__}: {str(e)[:200]}</code>",
+        parse_mode="HTML",
+    )
+    return
 except Exception as e:
     logger.exception("API parse failed")
     await status_msg.edit_text(
