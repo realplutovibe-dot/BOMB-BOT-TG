@@ -3260,10 +3260,10 @@ def _parse_api_file(text: str):
             errors.append(f"Line {i}: cannot parse `{line[:50]}…`")
             continue
         try:
-    converted = _convert_raw_api_dict(obj)
-except Exception as e:
-    errors.append(f"Line {i}: convert error — {str(e)[:60]}")
-    continue
+            converted = _convert_raw_api_dict(obj)
+        except Exception as e:
+            errors.append(f"Line {i}: convert error — {str(e)[:60]}")
+            continue
         if not converted.get("url"):
             errors.append(f"Line {i}: missing url")
             continue
@@ -3299,24 +3299,16 @@ async def handle_api_document(update: Update, context: ContextTypes.DEFAULT_TYPE
     await status_msg.edit_text("⚙️ Parsing APIs…")
 
     try:
-    api_defs, parse_errors = _parse_api_file(text)
-except Exception as e:
-    logger.exception("API parse failed")
-    await status_msg.edit_text(
-        f"❌ <b>Parse crashed</b>\n"
-        f"<code>{type(e).__name__}: {str(e)[:200]}</code>",
-        parse_mode="HTML",
-    )
-    return
-except Exception as e:
-    logger.exception("API parse failed")
-    await status_msg.edit_text(
-        f"❌ <b>Parse crashed</b>\n"
-        f"<code>{type(e).__name__}: {str(e)[:200]}</code>\n"
-        "Fix the offending line in apis.txt and upload again.",
-        parse_mode="HTML",
-    )
-    return
+        api_defs, parse_errors = _parse_api_file(text)
+    except Exception as e:
+        logger.exception("API parse failed")
+        await status_msg.edit_text(
+            f"❌ <b>Parse crashed</b>\n"
+            f"<code>{type(e).__name__}: {str(e)[:200]}</code>\n"
+            "Fix the offending line in apis.txt and upload again.",
+            parse_mode="HTML",
+        )
+        return
 
     added = 0
     skipped = 0
