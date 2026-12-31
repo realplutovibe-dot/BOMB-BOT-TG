@@ -1361,10 +1361,21 @@ hosting.configure(DB_NAME)
 hosting.restore_on_boot()
 hosting.start_background_workers()
 
+# === FIX: restore a valid main-thread event loop ===
+# hosting.restore_on_boot() / start_background_workers() may call asyncio.run()
+# at import time, which closes and unsets the main thread's event loop.
+# Python 3.12+ then raises "There is no current event loop in thread 'MainThread'"
+# when PTB v20's Application.run_polling() runs.
+try:
+    _boot_loop = asyncio.get_event_loop()
+    if _boot_loop.is_closed():
+        raise RuntimeError("Event loop is closed")
+except RuntimeError:
+    asyncio.set_event_loop(asyncio.new_event_loop())
+# === END FIX ===
+
 api_db = APIDatabase(API_DATA_FILE)
 bomber = STALLIONBomber()
-
-
 # ==========================================
 # 🎨 UI HELPERS
 # ==========================================
@@ -3463,6 +3474,20 @@ async def post_init(application):
 
 
 def main():
+    # === Python 3.12 + PTB < 20.7 workaround ===
+    # PTB's Application.run_polling() internally calls asyncio.get_event_loop(),
+    # which on Python 3.12 raises:
+    #   RuntimeError: There is no current event loop in thread 'MainThread'
+    # if no loop is set on the current thread. Ensure one exists (and is open)
+    # before run_polling() is invoked.
+    try:
+        _loop = asyncio.get_event_loop()
+        if _loop.is_closed():
+            raise RuntimeError("event loop is closed")
+    except RuntimeError:
+        asyncio.set_event_loop(asyncio.new_event_loop())
+    # === END WORKAROUND ===
+
     if not BOT_TOKEN:
         raise SystemExit("❌ BOT_TOKEN is missing in environment / .env")
     if not ADMIN_ID:
@@ -3514,7 +3539,7 @@ def main():
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
 
     logger.info("🚀 Starting Stallion Premium Bot…")
-    application.run_polling(allowed_updates=Update.ALL_TYPES)
+    application.run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=True)
 
 
 if __name__ == "__main__":
