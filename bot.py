@@ -3091,36 +3091,161 @@ async def _show_api_manager(query, edit=False):
 # ==========================================
 # 📤 API DOCUMENT UPLOAD HANDLER (apis.txt)
 # ==========================================
-def _parse_api_file(text: str):
-    """Parse APIs from a text file. Supports JSON array, {\"apis\":...}, or line-by-line JSON."""
-    text = text.strip()
-    # Try full JSON first (array or object)
-    try:
-        data = json.loads(text)
-        if isinstance(data, list):
-            return [x for x in data if isinstance(x, dict)], []
-        if isinstance(data, dict) and "apis" in data and isinstance(data["apis"], list):
-            return [x for x in data["apis"] if isinstance(x, dict)], []
-        if isinstance(data, dict) and "url" in data:
-            return [data], []
-    except json.JSONDecodeError:
-        pass
+def _normalize_placeholders(obj):
+    """Recursively replace phone placeholders with {no}."""
+    if isinstance(obj, str):
+        return (obj
+                .replace("{phone}", "{no}")
+                .replace("{mobile}", "{no}")
+                .replace("{PHONE}", "{no}")
+                .replace("{Mobile}", "{no}"))
+    if isinstance(obj, dict):
+        return {k: _normalize_placeholders(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_normalize_placeholders(v) for v in obj]
+    return obj
 
-    # Fallback: line-by-line JSON objects
-    apis = []
-    errors = []
-    for i, line in enumerate(text.splitlines(), 1):
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
+
+def _fix_double_braces(line):
+    """Fix `lambda phone: {{...}}` (invalid Python) → `lambda phone: f'{{...}}'`."""
+    return re.sub(
+        r'(lambda\s+\w+\s*:\s*)\{\{(.+?)\}\}',
+        lambda m: m.group(1) + "f'{{" + m.group(2) + "}}'",
+        line,
+    )
+
+
+def _parse_one_api_line(line):
+    """Parse one line: JSON object, Python-literal dict (incl. lambda data), or plain URL."""
+    safe_globals = {"__builtins__": {}}
+    safe_locals = {"true": True, "false": False, "null": None,
+                   "True": True, "False": False, "None": None}
+
+    # 1) JSON
+    if line.startswith("{"):
         try:
             obj = json.loads(line)
             if isinstance(obj, dict):
-                apis.append(obj)
-            else:
-                errors.append(f"Line {i}: not an object")
-        except Exception as e:
-            errors.append(f"Line {i}: {str(e)[:50]}")
+                return obj
+        except json.JSONDecodeError:
+            pass
+
+    # 2) Python literal with {{...}} repaired first
+    fixed = _fix_double_braces(line)
+    try:
+        obj = eval(fixed, safe_globals, safe_locals)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+
+    # 3) Plain Python literal (already valid syntax)
+    if fixed != line:
+        try:
+            obj = eval(line, safe_globals, safe_locals)
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+
+    # 4) Plain URL line
+    if line.startswith(("http://", "https://")):
+        return {"url": line}
+
+    return None
+
+
+def _convert_raw_api_dict(obj: dict) -> dict:
+    """Normalize a raw API dict into the format api_db.add(...) expects."""
+    if not isinstance(obj, dict):
+        return {}
+
+    url = (obj.get("url") or obj.get("endpoint")
+           or obj.get("api_url") or obj.get("api") or "").strip()
+
+    name = str(obj.get("name") or obj.get("title") or "API")
+    method = str(obj.get("method") or "GET").upper()
+
+    headers = obj.get("headers")
+    if not isinstance(headers, dict):
+        headers = None
+
+    # Body: support body / data / payload / json keys
+    body = None
+    for key in ("body", "data", "payload", "json"):
+        if key in obj:
+            val = obj[key]
+            if callable(val):                     # lambda phone: {...}
+                try:
+                    val = val("{no}")
+                except Exception:
+                    val = None
+            if val is not None:
+                if isinstance(val, str):          # e.g. f'{{"mobile":"{no}"}}'
+                    try:
+                        val = json.loads(val)
+                    except json.JSONDecodeError:
+                        pass
+                if isinstance(val, (dict, list, str)):
+                    body = val
+                    break
+
+    url = url.replace("{phone}", "{no}").replace("{mobile}", "{no}")
+    body = _normalize_placeholders(body)
+
+    return {
+        "name": name,
+        "url": url,
+        "method": method,
+        "headers": headers,
+        "body": body,
+    }
+
+
+def _parse_api_file(text: str):
+    """Parse APIs from a text file.
+
+    Supports:
+      • Full JSON array  [ {...}, {...} ]
+      • Full JSON object {"apis": [ {...}, ... ]}
+      • Line-by-line JSON objects  {"name":..., "url":...}
+      • Line-by-line Python-dict literals  {'name':..., 'data': lambda phone: {{...}}}
+      • Plain URL lines  https://...
+      • Comments (#, //) and blank lines ignored
+
+    Returns (list_of_normalized_dicts, list_of_error_strings).
+    """
+    text = text.strip()
+
+    # ---- Try whole-file JSON first (fast path) ----
+    if text.startswith(("[", "{")):
+        try:
+            data = json.loads(text)
+            if isinstance(data, list):
+                return [_convert_raw_api_dict(x) for x in data if isinstance(x, dict)], []
+            if isinstance(data, dict) and isinstance(data.get("apis"), list):
+                return [_convert_raw_api_dict(x) for x in data["apis"] if isinstance(x, dict)], []
+            if isinstance(data, dict) and "url" in data:
+                return [_convert_raw_api_dict(data)], []
+        except json.JSONDecodeError:
+            pass  # not whole-file JSON → fall through to per-line
+
+    # ---- Fallback: line-by-line parsing ----
+    apis = []
+    errors = []
+    for i, raw_line in enumerate(text.splitlines(), 1):
+        line = raw_line.strip().rstrip(",").strip()
+        if not line or line.startswith("#") or line.startswith("//"):
+            continue
+        obj = _parse_one_api_line(line)
+        if obj is None:
+            errors.append(f"Line {i}: cannot parse `{line[:50]}…`")
+            continue
+        converted = _convert_raw_api_dict(obj)
+        if not converted.get("url"):
+            errors.append(f"Line {i}: missing url")
+            continue
+        apis.append(converted)
     return apis, errors
 
 
@@ -3143,10 +3268,8 @@ async def handle_api_document(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     try:
         file_obj = await context.bot.get_file(doc.file_id)
-        buf = BytesIO()
-        await file_obj.download_to_memory(buf)
-        raw_bytes = buf.getvalue()
-        text = raw_bytes.decode("utf-8", errors="ignore")
+        raw_bytes = await file_obj.download_as_bytearray()
+        text = bytes(raw_bytes).decode("utf-8", errors="ignore")
     except Exception as e:
         await status_msg.edit_text(f"❌ Failed to download file: {e}")
         return
@@ -3163,7 +3286,7 @@ async def handle_api_document(update: Update, context: ContextTypes.DEFAULT_TYPE
             skipped += 1
             continue
         api_db.add(
-            name=api.get("name", f"API-{api_db._next_id()}"),
+            name=api.get("name") or f"API-{api_db._next_id()}",
             url=url,
             method=api.get("method", "GET"),
             headers=api.get("headers"),
@@ -3186,10 +3309,10 @@ async def handle_api_document(update: Update, context: ContextTypes.DEFAULT_TYPE
         f"📊 Total APIs: <b>{total}</b> (✅ {enabled} enabled)\n"
         "☁️ Changes auto-synced to GitHub."
     )
-    if parse_errors and len(parse_errors) <= 8:
+    if parse_errors:
         summary += "\n\n<b>Errors:</b>\n" + "\n".join(f"• {e}" for e in parse_errors[:8])
-    elif parse_errors:
-        summary += "\n\n<b>Errors:</b> " + "\n".join(f"• {e}" for e in parse_errors[:8]) + "\n…"
+        if len(parse_errors) > 8:
+            summary += f"\n<i>…and {len(parse_errors) - 8} more</i>"
 
     await status_msg.edit_text(summary, parse_mode="HTML")
 
