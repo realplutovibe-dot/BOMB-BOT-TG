@@ -74,7 +74,7 @@ DEFAULT_SETTINGS = {
 # 🚀 API POOL (Add your APIs below)
 # ==========================================
 ALL_APIS = [
-         {"name": "🔥 FreeFire Bomber", "url": lambda p, d: f"https://freefire-api.ct.ws/bomber4.php?phone={p}&duration={d}", "method": "GET"},
+        {"name": "🔥 FreeFire Bomber", "url": lambda p, d: f"https://freefire-api.ct.ws/bomber4.php?phone={p}&duration={d}", "method": "GET"},
     {"name": "📞 Call Bomber API", "url": lambda p, d: f"https://call-bomber-50k3t8a6r-rohit-harshes-projects.vercel.app/bomb?number={p}", "method": "GET"},
     {"name": "💥 Bomberr API", "url": lambda p, d: f"https://bomberr.onrender.com/num={p}", "method": "GET"},
     {"name": "👓 Lenskart BLAST", "url": lambda p, d: "https://api-gateway.juno.lenskart.com/v3/customers/sendOtp", "method": "POST", "data": lambda p, d: f'{{"phoneCode":"+91","telephone":"{p}"}}'},
@@ -1278,7 +1278,6 @@ ALL_APIS = [
     {'name': 'Cilory SMS', 'kind': 'sms', 'url': 'https://www.cilory.com/app/w/auth/soft', 'method': 'POST', 'headers': {'Content-Type': 'application/json;charset=UTF-8', 'Origin': 'https://www.cilory.com'}, 'data': lambda phone: {'mobile': phone}},
     {'name': 'Bikayi SMS', 'kind': 'sms', 'url': 'https://api.bikayi.app/api/v1/otp/send', 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'data': lambda phone: {'phone': phone}},
     {'name': 'Zepto SMS', 'kind': 'sms', 'url': 'https://api.zeptonow.com/api/v2/auth/otp', 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'data': lambda phone: {'phone': '+91' + phone}},
-    # Licious
     {'name': 'Licious SMS', 'kind': 'sms', 'url': 'https://www.licious.in/api/v1/auth/otp/send?channel=sms', 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'data': lambda phone: {'mobile': phone, 'countryCode': '91', 'channel': 'SMS'}},
     {'name': 'Licious WhatsApp', 'kind': 'wa', 'url': 'https://www.licious.in/api/v1/auth/otp/send?channel=whatsapp', 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'data': lambda phone: {'mobile': phone, 'countryCode': '91', 'channel': 'WHATSAPP'}},
     {'name': 'Licious Call', 'kind': 'call', 'url': 'https://www.licious.in/api/v1/auth/otp/send?channel=voice', 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'data': lambda phone: {'mobile': phone, 'countryCode': '91', 'channel': 'VOICE'}},
@@ -2061,6 +2060,200 @@ class Database:
         except Exception as e:
             return f"-- Dump failed: {e}"
 
+    # ============ READABLE REPORT (for admin download) ============
+    def get_readable_dump(self) -> str:
+        sep = "═" * 62
+        sub = "─" * 62
+        out = []
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        out.append(sep)
+        out.append("  📦 STALLION PREMIUM — DATABASE REPORT")
+        out.append(f"  🕒 Generated : {now}")
+        out.append(sep)
+        out.append("")
+
+        # ---------- SUMMARY ----------
+        stats = self.get_stats()
+        out.append("📊 SUMMARY")
+        out.append(sub)
+        out.append(f"  👥 Total Users        : {stats['total_users']}")
+        out.append(f"  💎 Active Premium     : {stats['active_premium']}")
+        out.append(f"  🚫 Banned Users       : {stats['banned_users']}")
+        out.append(f"  🎯 Total Attacks      : {stats['total_attacks']}")
+        out.append(f"  🛡 Protected Numbers  : {stats['protected_count']}")
+        out.append(f"  📢 Force Channels     : {stats['channels_count']}")
+        out.append(f"  🪙 Total Coins        : {stats['total_coins']}")
+        out.append(f"  🎟 Total Vouchers     : {stats['voucher_count']}")
+        out.append("")
+
+        cursor = self.conn.cursor()
+
+        # ---------- SETTINGS ----------
+        cursor.execute("SELECT key, value FROM settings ORDER BY key")
+        srows = cursor.fetchall()
+        out.append("⚙️ SETTINGS")
+        out.append(sub)
+        if not srows:
+            out.append("  (none)")
+        for s in srows:
+            key = s["key"]
+            val = str(s["value"] or "")
+            if key == "maintenance_msg":
+                val = val.replace("\n", " / ")[:90] + ("…" if len(val) > 90 else "")
+            out.append(f"  {key:<24} = {val}")
+        out.append("")
+
+        # ---------- USERS ----------
+        cursor.execute("SELECT * FROM users ORDER BY created_at ASC")
+        users = cursor.fetchall()
+        out.append(f"👥 USERS ({len(users)} total)")
+        out.append(sub)
+        if not users:
+            out.append("  (no users)")
+        else:
+            for u in users[:500]:
+                exp = self._parse_dt(u["premium_expiry"])
+                if u["is_banned"]:
+                    plan = "BANNED"
+                elif exp and exp > datetime.now():
+                    plan = "PREMIUM"
+                else:
+                    plan = "FREE"
+                uname = f"@{u['username']}" if u["username"] else (u["first_name"] or "-")
+                exp_str = exp.strftime("%Y-%m-%d %H:%M") if (exp and exp > datetime.now()) else "-"
+                out.append(
+                    f"  [{u['user_id']}] {uname[:20]:<20} | {plan:<7} | "
+                    f"coins={u['coins'] or 0:<6} | atk={u['total_attacks'] or 0:<5} | "
+                    f"ref={u['referral_count'] or 0:<3} | exp={exp_str}"
+                )
+            if len(users) > 500:
+                out.append(f"  … and {len(users) - 500} more users")
+        out.append("")
+
+        # ---------- PREMIUM USERS ----------
+        premium_users = self.get_premium_users()
+        out.append(f"💎 ACTIVE PREMIUM USERS ({len(premium_users)})")
+        out.append(sub)
+        if not premium_users:
+            out.append("  (none)")
+        else:
+            for u in premium_users:
+                exp = self._parse_dt(u["premium_expiry"])
+                exp_str = exp.strftime("%Y-%m-%d %H:%M") if exp else "?"
+                uname = f"@{u['username']}" if u["username"] else (u["first_name"] or "-")
+                out.append(f"  [{u['user_id']}] {uname[:25]:<25} | expires {exp_str}")
+        out.append("")
+
+        # ---------- BANNED USERS ----------
+        banned = self.get_banned_users()
+        out.append(f"🚫 BANNED USERS ({len(banned)})")
+        out.append(sub)
+        if not banned:
+            out.append("  (none)")
+        else:
+            for u in banned:
+                uname = f"@{u['username']}" if u["username"] else (u["first_name"] or "-")
+                out.append(f"  [{u['user_id']}] {uname}")
+        out.append("")
+
+        # ---------- PROTECTED NUMBERS ----------
+        protected = self.get_protected_numbers()
+        out.append(f"🛡 PROTECTED NUMBERS ({len(protected)})")
+        out.append(sub)
+        if not protected:
+            out.append("  (none)")
+        else:
+            for p in protected:
+                out.append(
+                    f"  +91 {p['phone']} | {p['reason'] or 'Protected'} | "
+                    f"added_by={p['added_by']}"
+                )
+        out.append("")
+
+        # ---------- FORCE CHANNELS ----------
+        channels = self.get_force_channels()
+        out.append(f"📢 FORCE CHANNELS ({len(channels)})")
+        out.append(sub)
+        if not channels:
+            out.append("  (none)")
+        else:
+            for c in channels:
+                out.append(
+                    f"  [{c['id']}] {c['title']} | chat_id={c['chat_id']} | "
+                    f"link={c['invite_link'] or '-'}"
+                )
+        out.append("")
+
+        # ---------- VOUCHERS ----------
+        vouchers = self.list_vouchers()
+        out.append(f"🎟 VOUCHERS ({len(vouchers)})")
+        out.append(sub)
+        if not vouchers:
+            out.append("  (none)")
+        else:
+            for v in vouchers:
+                exp = "never"
+                if v["expiry_date"]:
+                    try:
+                        exp = datetime.fromisoformat(v["expiry_date"]).strftime("%Y-%m-%d")
+                    except Exception:
+                        exp = str(v["expiry_date"])
+                out.append(
+                    f"  {v['code']} | {v['coins']} coins | uses_left={v['uses_left']} | "
+                    f"expiry={exp} | by={v['created_by']}"
+                )
+        out.append("")
+
+        # ---------- VOUCHER REDEMPTIONS ----------
+        cursor.execute(
+            "SELECT * FROM voucher_redemptions ORDER BY redeemed_at DESC LIMIT 100"
+        )
+        redemptions = cursor.fetchall()
+        out.append(f"🎯 VOUCHER REDEMPTIONS (last {len(redemptions)})")
+        out.append(sub)
+        if not redemptions:
+            out.append("  (none)")
+        else:
+            for r in redemptions:
+                out.append(
+                    f"  {r['voucher_code']} | user={r['user_id']} | at={r['redeemed_at']}"
+                )
+        out.append("")
+
+        # ---------- ACTIVITY LOGS ----------
+        logs = self.get_recent_logs(50)
+        out.append(f"📜 ACTIVITY LOGS (last {len(logs)})")
+        out.append(sub)
+        if not logs:
+            out.append("  (none)")
+        else:
+            for l in logs:
+                ts = str(l["created_at"])[:19] if l["created_at"] else "-"
+                uid = l["user_id"] or "-"
+                details = (l["details"] or "")[:55]
+                out.append(f"  [{ts}] {l['action']:<22} | uid={uid:<12} | {details}")
+        out.append("")
+
+        # ---------- API STATUS ----------
+        api_rows = self.get_api_status()
+        out.append(f"🔌 API STATUS ({len(api_rows)})")
+        out.append(sub)
+        if not api_rows:
+            out.append("  (not checked yet)")
+        else:
+            for a in api_rows:
+                status = "✅" if a["working"] else "❌"
+                out.append(
+                    f"  {status} {a['name']:<20} | code={a['status_code'] or '-':<4} | "
+                    f"latency={a['latency_ms'] or 0}ms | {(a['error'] or '')[:40]}"
+                )
+        out.append("")
+        out.append(sep)
+        out.append("  END OF REPORT")
+        out.append(sep)
+        return "\n".join(out)
+
     # ============ API STATUS ============
     def save_api_status(self, name, url, working, status_code, error, latency_ms):
         cursor = self.conn.cursor()
@@ -2459,7 +2652,6 @@ def build_force_join_markup(missing_channels):
         if link:
             buttons.append([InlineKeyboardButton(f"📢 Join {title}", url=link)])
         else:
-            # Cannot build link - show text info as button (non-clickable-ish)
             buttons.append([InlineKeyboardButton(
                 f"📢 {title} — ask admin for link",
                 url=f"https://t.me/{ADMIN_CONTACT.lstrip('@')}"
@@ -2867,28 +3059,77 @@ async def wallet_cmd(update, context):
     await show_wallet_menu(update, context)
 
 
+# ============ REAL PING HELPERS ============
+async def _measure_ping(context, samples: int = 3):
+    """Measure real Telegram API round-trip latency + DB latency."""
+    tg_timings = []
+    for _ in range(samples):
+        try:
+            t0 = time.perf_counter()
+            await context.bot.get_me()      # real Telegram API call
+            tg_timings.append((time.perf_counter() - t0) * 1000)
+        except Exception as e:
+            logger.debug("Telegram ping failed: %s", e)
+        await asyncio.sleep(0.1)
+
+    db_timings = []
+    for _ in range(samples):
+        t0 = time.perf_counter()
+        try:
+            bomber.db.get_stats()           # representative DB read
+        except Exception:
+            pass
+        db_timings.append((time.perf_counter() - t0) * 1000)
+        await asyncio.sleep(0.05)
+
+    def _summ(arr):
+        if not arr:
+            return {"avg": 0.0, "min": 0.0, "max": 0.0}
+        return {"avg": sum(arr) / len(arr), "min": min(arr), "max": max(arr)}
+
+    return {"tg": _summ(tg_timings), "db": _summ(db_timings), "samples": samples}
+
+
+def _latency_quality(ms: float) -> str:
+    if ms <= 100:
+        return "🟢 Excellent"
+    if ms <= 300:
+        return "🟡 Good"
+    if ms <= 700:
+        return "🟠 Fair"
+    return "🔴 Poor"
+
+
+def _format_ping_text(stats) -> str:
+    tg = stats["tg"]
+    db = stats["db"]
+    quality = _latency_quality(tg["avg"])
+    return (
+        "🏓 <b>PONG!</b>\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        "📡 <b>Telegram API Latency:</b>\n"
+        f"   • Average : <b>{tg['avg']:.1f} ms</b>\n"
+        f"   • Min / Max : {tg['min']:.1f} / {tg['max']:.1f} ms\n"
+        f"   • Quality : {quality}\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"💾 <b>Database Latency:</b> <b>{db['avg']:.2f} ms</b> (avg)\n"
+        f"⚔️ <b>Active Attacks:</b> {len(bomber.active_attacks)}\n"
+        f"🛠 <b>Maintenance:</b> {'🟠 ON' if bomber.db.is_maintenance() else '🟢 OFF'}\n"
+        "━━━━━━━━━━━━━━━━━━━━\n"
+        f"<i>Based on {stats['samples']} samples per metric</i>"
+    )
+
+
 async def ping_cmd(update, context):
     user = update.effective_user
     if not await ensure_user_allowed(update, context):
         return
-    start_t = time.time()
-    msg = await update.message.reply_text("🏓 Pinging...")
-    bot_latency = (time.time() - start_t) * 1000
-
-    db_start = time.time()
-    bomber.db.get_user(user.id)
-    db_latency = (time.time() - db_start) * 1000
-
-    await msg.edit_text(
-        "🏓 <b>PONG!</b>\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        f"📡 Telegram Latency: <b>{bot_latency:.1f} ms</b>\n"
-        f"💾 Database Latency: <b>{db_latency:.1f} ms</b>\n"
-        f"⚔️ Active Attacks: <b>{len(bomber.active_attacks)}</b>\n"
-        f"🛠 Maintenance: <b>{'ON' if bomber.db.is_maintenance() else 'OFF'}</b>\n"
-        "━━━━━━━━━━━━━━━━━━━━",
-        parse_mode="HTML",
-    )
+    msg = await update.message.reply_text("🏓 Measuring real latency…")
+    stats = await _measure_ping(context, samples=3)
+    try:
+        await msg.edit_text(_format_ping_text(stats), parse_mode="HTML")
+    except Exception:
+        await update.message.reply_text(_format_ping_text(stats), parse_mode="HTML")
 
 
 # ==========================================
@@ -2909,7 +3150,7 @@ def admin_panel_markup():
         [InlineKeyboardButton("🛠 Maintenance Mode", callback_data="adm_maintenance"),
          InlineKeyboardButton("📣 Broadcast", callback_data="adm_broadcast")],
         [InlineKeyboardButton("🔍 Check APIs", callback_data="adm_check_apis"),
-         InlineKeyboardButton("📥 Download DB (txt)", callback_data="adm_download_db")],
+         InlineKeyboardButton("📥 Download DB (Report)", callback_data="adm_download_db")],
         [InlineKeyboardButton("☁️ Backup DB Now", callback_data="adm_backup_now"),
          InlineKeyboardButton("🗄 DB Sync Info", callback_data="adm_dbinfo")],
         [InlineKeyboardButton("⬅️ Main Menu", callback_data="menu_home")],
@@ -3094,7 +3335,6 @@ async def add_channel_cmd(update, context):
             if chat_obj.username:
                 invite_link = f"https://t.me/{chat_obj.username}"
             else:
-                # Try to export invite link (bot must be admin in the chat)
                 try:
                     exported = await context.bot.export_chat_invite_link(lookup)
                     invite_link = exported
@@ -3312,21 +3552,19 @@ async def handle_callback(update, context):
         bomber.user_states.pop(user_id, None)
         await show_wallet_menu(update, context)
     elif data == "menu_ping":
-        await query.answer("Checking latency...", show_alert=False)
-        start_t = time.time()
-        db_start = time.time()
-        bomber.db.get_user(user_id)
-        db_latency = (time.time() - db_start) * 1000
-        bot_latency = (time.time() - start_t) * 1000
+        await query.answer("Measuring real latency…")
         await safe_edit(
             query,
-            "🏓 <b>PONG!</b>\n"
-            "━━━━━━━━━━━━━━━━━━━━\n"
-            f"📡 Bot Latency: <b>{bot_latency:.1f} ms</b>\n"
-            f"💾 DB Latency: <b>{db_latency:.1f} ms</b>\n"
-            f"⚔️ Active Attacks: <b>{len(bomber.active_attacks)}</b>\n"
-            "━━━━━━━━━━━━━━━━━━━━",
-            InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data="menu_home")]]),
+            "🏓 <b>Measuring real Telegram API latency…</b>\n\nPlease wait a moment…",
+        )
+        stats = await _measure_ping(context, samples=3)
+        await safe_edit(
+            query,
+            _format_ping_text(stats),
+            InlineKeyboardMarkup([
+                [InlineKeyboardButton("🔄 Ping Again", callback_data="menu_ping")],
+                [InlineKeyboardButton("⬅️ Back", callback_data="menu_home")],
+            ]),
         )
 
     elif data == "wallet_daily_gift":
@@ -3838,20 +4076,22 @@ async def _handle_admin_callback(update, context, query, data, user_id):
 
     elif data == "adm_download_db":
         try:
-            dump_text = bomber.db.get_dump()
-            file_bytes = io.BytesIO(dump_text.encode("utf-8"))
-            file_bytes.name = f"stallion_db_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
+            report_text = bomber.db.get_readable_dump()
+            file_bytes = io.BytesIO(report_text.encode("utf-8"))
+            fname = f"stallion_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
+            file_bytes.name = fname
             await query.message.reply_document(
-                document=InputFile(file_bytes, filename=file_bytes.name),
+                document=InputFile(file_bytes, filename=fname),
                 caption=(
-                    "📄 <b>Database Export (SQL)</b>\n"
-                    f"🕒 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-                    "Use SQLite to import if needed."
+                    "📄 <b>Database Report (Readable)</b>\n"
+                    f"🕒 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+                    "Sections: Summary → Settings → Users → Premium → Banned → "
+                    "Protected → Channels → Vouchers → Redemptions → Logs → API status"
                 ),
                 parse_mode="HTML",
             )
         except Exception as e:
-            await query.message.reply_text(f"❌ Failed to export DB: {e}")
+            await query.message.reply_text(f"❌ Failed to export report: {e}")
 
     elif data == "adm_backup_now":
         ok, details = hosting.backup_now("chore(db): manual backup from admin panel", force=True)
@@ -3896,7 +4136,6 @@ async def _run_api_checker(context, status_msg):
             name = api.get("name", "unknown")
             url_raw = api.get("url", "")
             try:
-                # Use a non-real number for testing
                 test_phone = "9999999999"
                 url, method, headers, data = bomber._prepare_request(api, test_phone, 1)
             except Exception as e:
@@ -3938,7 +4177,6 @@ async def _run_api_checker(context, status_msg):
     working = [r for r in results if r[2]]
     broken = [r for r in results if not r[2]]
 
-    # Build summary text
     summary_lines = [
         "🔍 <b>API CHECKER RESULTS</b>",
         "━━━━━━━━━━━━━━━━━━━━",
@@ -3959,7 +4197,6 @@ async def _run_api_checker(context, status_msg):
     summary_lines.append("")
     summary_lines.append("📄 Full report attached as file.")
 
-    # Build detailed txt file
     txt_lines = [
         f"API Check Report — {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         "=" * 60,
