@@ -4610,11 +4610,11 @@ def main():
     # Text messages (must be last)
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-        logger.info("🚀 STALLION bot starting...")
-        try:
-        asyncio.get_running_loop()
+    logger.info("🚀 STALLION bot starting...")
+    try:
+    asyncio.get_running_loop()
     except RuntimeError:
-        asyncio.set_event_loop(asyncio.new_event_loop())
+    asyncio.set_event_loop(asyncio.new_event_loop())
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
