@@ -4612,11 +4612,10 @@ def main():
 
     logger.info("🚀 STALLION bot starting...")
     try:
-    asyncio.get_running_loop()
+        asyncio.get_running_loop()
     except RuntimeError:
-    asyncio.set_event_loop(asyncio.new_event_loop())
+        asyncio.set_event_loop(asyncio.new_event_loop())
     app.run_polling(allowed_updates=Update.ALL_TYPES)
-
 
 
 if __name__ == "__main__":
